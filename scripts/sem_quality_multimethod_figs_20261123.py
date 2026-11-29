@@ -593,7 +593,7 @@ def main(argv=None):
     fig_paths["f3"] = fig_compare(args.out, per)
     fig_paths["f4"] = fig_global(args.out, per)
     fig_paths["f5"], rho = fig_agreement(args.out, per)
-    for g in ("650nm_LIPSS", "650nm_NP"):
+    for g in ("515nm_LIPSS", "650nm_LIPSS", "650nm_NP"):
         fig_appendix_maps(args.out, tiles, per, tp, group=g)
     rep = write_report(args.out, tiles, per, calib, fig_paths, rho)
     print("figures:", fig_paths)
