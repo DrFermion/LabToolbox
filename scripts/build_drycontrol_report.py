@@ -105,11 +105,9 @@ def main():
     A = L.append
     A('# 316L polished control — LIVE/DEAD, wet versus fully air-dried staining')
     A('')
-    A(f'## Dataset `LIVE-DEAD_316L-control-wet-vs-air-dried_20261216`, repeat 1: data report')
+    A('## Repeat 1 data report, 16 December 2026')
     A('')
-    A('* **Date:** 16 December 2026')
-    A('* **Data:** `Live_Dead Bacteria Test/LIVE-DEAD_316L-control-wet-vs-air-dried_20261216/repeat 1/` (58 TIFF)')
-    A('* **Status:** repeat 1 only. `repeat 2` and `repeat 3` exist as empty folders and contain no images.')
+    A('First repeat only: 58 TIFF covering 29 fields. A second and a third repeat have not yet been acquired.')
     A('')
     A('---')
     A('')
@@ -146,7 +144,7 @@ def main():
     A(f'| **total** | | | **{2 * len(df)}** | **{len(df)}** |')
     A('')
     A('All images are 1040 × 1392 px, RGB TIFF written by Image-Pro Plus, binning 1 × 1, gain 1.0. '
-      'Per-field counts are in Appendix A; per-image acquisition parameters in `imagej_counts/acquisition_qc.csv`.')
+      'Per-field counts are in Appendix A; the per-image acquisition parameters are those summarised in §3.')
     A('')
     A('---')
     A('')
