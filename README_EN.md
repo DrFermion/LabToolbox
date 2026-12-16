@@ -17,6 +17,7 @@
 | `surfmetrics` | AFM/SEM height map → 3D + roughness (Sa/Sq/Sz) + surface area (Sdr) | numpy, scipy, tifffile, igor* |
 | `contact_schematic` | **AFM pipeline end step**: measured geometry (period / groove depth / pillar height) → 3D bacteria-on-texture schematic + contact-geometry figure | numpy, scipy, matplotlib, igor* |
 | `semtexture` | **Coupon-to-coupon consistency**: SEM period / orientation / coherence + tile-based ordered-area map + debris density + batch criteria (period CV, orientation SD, ICC) | numpy, scipy, pandas, matplotlib, Pillow |
+| `naming` | **Naming assistant**: folder/file names → structured fields (species/repeat/time/condition/channel/field) preview; rules first, optional user-supplied API or local model (OpenAI-compatible) fallback | stdlib only (no new dependency) |
 
 > *`igor` (Bruker .ibw direct read) must be installed from GitHub: `pip install "igor @ git+https://github.com/wking/igor"` (the PyPI `igor` package is an empty shell — do not install).
 
@@ -118,6 +119,22 @@ labtoolbox/
 - `data/examples/` contains sanitized example data
 - `examples/` holds the example tables opened by the GUI's "Open example table" buttons (growth curve / LIVE/DEAD)
 - All modules accept Excel/CSV input; figures output to `output/`
+
+## 🧠 Naming assistant (`naming`)
+
+When input names do not follow one fixed convention, preview the parsed fields before counting:
+
+```bash
+labtoolbox naming <image_root>                  # rules only (offline, free, instant)
+labtoolbox naming <image_root> --out plan.csv   # editable mapping table (species/repeat/time/condition/channel/field/confidence/source)
+labtoolbox naming <image_root> --ai             # send only unresolved names to the configured OpenAI-compatible endpoint
+labtoolbox livedead-cellcounter <image_root> --plan plan.csv  # count with the (hand-edited) mapping table
+labtoolbox livedead-cellcounter <image_root> --use-ai         # naming assistant + counting in one step
+```
+
+- Two-stage parsing: deterministic rules first; only low-confidence rows (flagged `check`) are sent to the model when AI is enabled.
+- The model only proposes names: only relative path names are sent (no images), output is a fixed JSON schema validated locally, and nothing is accepted silently.
+- API settings (GUI `🧠 Naming` tab or `%APPDATA%\LabToolbox\ai.json`): `base_url` / `model` / `api_key` (DeepSeek, OpenAI, ...). Local models (Ollama / LM Studio / llama.cpp server) use the same interface, e.g. `http://localhost:11434/v1` with no key. Env vars `LABTOOLBOX_AI_BASE_URL / _MODEL / _API_KEY` override.
 
 ## 🛠️ Building from Source
 

@@ -37,6 +37,7 @@ Python / ImageJ / Java，首次使用不联网下载。
 | `surfmetrics` | AFM/SEM 高度图 → 3D 图 + 粗糙度 (Sa/Sq/Sz) + 表面积 (Sdr) | numpy, scipy, tifffile, igor* |
 | `contact_schematic` | **AFM 流程末端**: 实测几何 (周期/纹深/尖峰间距/柱高) → 细菌黏附 3D 示意图 + 接触几何图 | numpy, scipy, matplotlib, igor* |
 | `semtexture` | **多块样品一致性**: SEM 织构周期/取向/相干度 + 分块合格区面积 + 缺陷密度 + 批量一致性判据 (周期 CV / 取向 SD / ICC) | numpy, scipy, pandas, matplotlib, Pillow |
+| `naming` | **命名助手**: 目录/文件名 → 结构化字段 (物种/重复/时间/条件/通道/视野) 预览; 规则优先, 可选用户自填 API 或本地模型 (OpenAI 兼容) 兜底 | 仅标准库 (无新增依赖) |
 
 > *`igor` 用于 Bruker .ibw 直读, 需从 GitHub 安装: `pip install "igor @ git+https://github.com/wking/igor"` (PyPI 上的 `igor` 是空壳, 勿装)。
 
@@ -105,6 +106,28 @@ labtoolbox/
 - `data/examples/` 提供示例数据 (脱敏)
 - `examples/` 提供 GUI "打开范例表格" 按钮用到的范例文件 (生长曲线 / LIVE/DEAD)
 - 所有模块支持 Excel/CSV 输入, 图表输出到 `output/`
+
+## 🧠 命名助手 (naming)
+
+输入文件命名不统一时，先把「目录/文件名 → 结构化字段」预览出来再计数：
+
+```bash
+labtoolbox naming <图像根文件夹>                  # 只用内置规则解析 (离线, 免费, 瞬时)
+labtoolbox naming <图像根文件夹> --out plan.csv   # 导出可编辑映射表 (物种/重复/时间/条件/通道/视野/置信/来源)
+labtoolbox naming <图像根文件夹> --ai             # 规则解析不了的项交给已配置的 AI 端点兜底
+labtoolbox livedead-cellcounter <图像根文件夹> --plan plan.csv  # 用 (人工修正后的) 映射表计数
+labtoolbox livedead-cellcounter <图像根文件夹> --use-ai         # 一步: 命名助手 + 计数
+```
+
+- **两级解析**：先跑确定性规则（离线、可复现，覆盖 `1-g1.tif`、`c-r3`、`3.5dry-g1`、`E.coli/repeat 1/3h/1-g2.tif` 等）；
+  只有置信度低/缺通道或缺视野编号的行（预览表里标「待检查」）才会在勾选 AI 时发给模型。
+- **AI 只做命名建议**：只发送相对路径名（不发图像/像素），返回固定 schema 的 JSON；本地校验枚举值（通道只认 g/r 等），
+  低置信照实标注，不会静默采信；最终以你在映射表里确认的为准。
+- **API 设置**（GUI「🧠 命名解析」标签页或 `%APPDATA%\LabToolbox\ai.json`）：
+  `base_url` / `model` / `api_key`，OpenAI 兼容接口（DeepSeek、OpenAI…）。
+  本地模型（Ollama / LM Studio / llama.cpp server）同一接口，如 `http://localhost:11434/v1`，无需 key。
+  环境变量 `LABTOOLBOX_AI_BASE_URL / _MODEL / _API_KEY` 可覆盖。
+  不填 AI 也能用：规则引擎 + 导出映射表手工补正是默认路径。
 
 ## 📚 模块文档
 

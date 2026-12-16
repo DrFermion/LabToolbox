@@ -89,6 +89,55 @@ def cmd_livedead(args):
     return 0
 
 
+def _load_naming_packed(args):
+    """--plan / --use-ai → (structure, parse_fn, warnings) 或 None."""
+    from .naming import (make_parse_fn, plan_folder, plan_to_livedead, read_plan_csv)
+    if getattr(args, "plan", None):
+        plan_df = read_plan_csv(args.plan)
+        source = f"映射表 {args.plan}"
+    elif getattr(args, "use_ai", False):
+        plan_df = plan_folder(args.folder, use_ai=True)
+        source = "命名助手 (规则 + AI 兜底)"
+    else:
+        return None
+    packed = plan_to_livedead(plan_df, args.folder)
+    print(f"🧠 命名解析: {source} → {packed['n_used']}/{packed['n_rows']} 行进入计数")
+    for w in packed["warnings"]:
+        print(f"   ⚠️ {w}")
+    return packed["structure"], make_parse_fn(packed)
+
+
+def cmd_naming(args):
+    """命名助手: 扫描目录 → 字段预览 (规则优先, 可选 AI 兜底) → 可编辑映射表."""
+    import pandas as pd
+    from .naming import plan_folder, plan_summary, write_plan_csv
+    df = plan_folder(args.folder, use_ai=args.ai)
+    s = plan_summary(df)
+    print(f"🧠 命名解析: {s['n']} 张图 → {s['ok']} 张可直接用, {s['check']} 张待检查"
+          + (f" (其中 {s['ai_rows']} 张经 AI)" if s["ai_rows"] else ""))
+    r = s["reasons"]
+    if s["check"]:
+        print(f"   待检查原因: 无通道 {r['no_channel']}, 无视野编号 {r['no_field_no']}, "
+              f"无时间 {r['no_time']}, 置信低 {r['low_confidence']}")
+    pd.set_option("display.width", 240)
+    pd.set_option("display.max_colwidth", 46)
+    show = df.head(args.limit) if args.limit else df
+    out = show[["rel_path", "species", "repeat", "time_h", "condition", "channel",
+                "field_no", "dry", "confidence", "source", "status"]].copy()
+    out["confidence"] = out["confidence"].map(lambda v: "" if pd.isna(v) else f"{float(v):.2f}")
+    print(out.to_string(index=False))
+    if len(df) > len(show):
+        print(f"   ... 其余 {len(df) - len(show)} 行用 --limit 0 查看全部, 或 --out 存 CSV")
+    if args.out:
+        write_plan_csv(df, args.out)
+        print(f"   映射表已保存: {args.out}  (可手工改 species/condition/channel/field_no/time_h 后 "
+              f"用 livedead-cellcounter <folder> --plan {args.out})")
+    if args.json:
+        import json
+        print(json.dumps(df.to_dict("records"), ensure_ascii=False, default=str))
+    return 0
+
+
 def cmd_livedead_cellcounter(args):
     """荧光图像 LIVE/DEAD 计数 (repeat/time/area 结构, ImageJ 引擎默认)."""
     from .livedead_cellcounter import run as ldc_run
@@ -100,6 +149,9 @@ def cmd_livedead_cellcounter(args):
             engine_kw["qc_dir"] = args.qc_dir
         else:
             print("⚠️ --qc-dir 仅在 imagej 引擎下生效, 已忽略 (opencv 引擎无数圈 QC)", file=sys.stderr)
+    packed = _load_naming_packed(args)
+    if packed:
+        engine_kw["structure"], engine_kw["parse_fn"] = packed
     result = ldc_run(folder=args.folder, output_dir=args.output,
                      backend=args.backend,
                      skip_repeats=tuple(args.skip_repeats or ()), **engine_kw)
@@ -170,6 +222,8 @@ COMMANDS = {
     "schematic": (cmd_schematic, "细菌-织构接触示意图 (AFM 流程末端: 3D 黏附图 + 接触几何)"),
     "livedead-cellcounter": (cmd_livedead_cellcounter,
                              "LIVE/DEAD 荧光图像细胞计数 (repeat/time/area, 默认 ImageJ 引擎)"),
+    "naming": (cmd_naming,
+               "命名助手: 目录/文件名 → 结构化字段预览 (规则优先, 可选 API/本地模型兜底)"),
 }
 
 
@@ -236,9 +290,19 @@ def build_parser():
     p.add_argument("--dpi", type=int, default=190)
     p.add_argument("--no-render", action="store_true", help="只测量出表, 不画图")
 
+    p = sub.add_parser("naming", help=COMMANDS["naming"][1])
+    p.add_argument("folder", help="图像根文件夹 (递归扫描; 输出子目录 figures/qc/imagej_counts 自动跳过)")
+    p.add_argument("--ai", action="store_true", help="规则解析不了的项交给已配置的 AI 端点 (OpenAI 兼容)")
+    p.add_argument("--out", default=None, help="保存可编辑映射表 CSV (供 livedead-cellcounter --plan 使用)")
+    p.add_argument("--limit", type=int, default=25, help="终端最多显示多少行 (0=全部; 默认 25)")
+    p.add_argument("--json", action="store_true", help="同时输出 JSON (便于脚本调用)")
+
     p = sub.add_parser("livedead-cellcounter", help=COMMANDS["livedead-cellcounter"][1])
     p.add_argument("folder", help="图像根文件夹 (含 repeat1/2/3 → 1h/3h → 区域-通道编号.tif)")
     p.add_argument("--output", default="output", help="输出目录")
+    p.add_argument("--plan", default=None, help="命名助手导出的映射表 CSV (或人工修正后的表)")
+    p.add_argument("--use-ai", action="store_true", dest="use_ai",
+                   help="用命名助手解析非标准命名 (规则 + 已配置的 AI 兜底)")
     p.add_argument("--backend", default="imagej", choices=["imagej", "opencv"],
                    help="计数引擎: imagej (默认, 方法学口径) / opencv (旧 Python 引擎, 仅排查对照)")
     p.add_argument("--min-size", type=int, default=None, dest="min_size",

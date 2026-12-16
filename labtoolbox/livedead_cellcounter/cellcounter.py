@@ -445,10 +445,13 @@ def parse_filename(fname):
 
 # ==================== 主分析器 ====================
 class LiveDeadCellCounter:
-    def __init__(self, engine=None, area_um2=None):
+    def __init__(self, engine=None, area_um2=None, parse_fn=None):
         self.engine = engine or CellCounterEngine()
         # 每张图对应面积 (µm²), 用于换算 CFU/cm²; 默认 None = 只输出计数
         self.area_um2 = area_um2
+        # 文件名解析函数: 默认 parse_filename; 命名助手可传入自定义映射
+        # (naming.make_parse_fn) 以支持非标准命名
+        self.parse_fn = parse_fn or parse_filename
 
     def scan_structure(self, root, skip_repeats=()):
         """扫描 repeat 文件夹结构, 返回:
@@ -503,7 +506,7 @@ class LiveDeadCellCounter:
                 # 按 (area, num) 分组配对
                 pairs = {}
                 for img in imgs:
-                    parsed = parse_filename(os.path.basename(img))
+                    parsed = self.parse_fn(img)
                     if not parsed:
                         continue
                     area, channel, num = parsed
@@ -516,7 +519,7 @@ class LiveDeadCellCounter:
                 # 按 (area, num) 分组
                 pairs = {}
                 for img in imgs:
-                    parsed = parse_filename(os.path.basename(img))
+                    parsed = self.parse_fn(img)
                     if not parsed:
                         continue
                     area, channel, num = parsed
@@ -682,11 +685,18 @@ class LiveDeadCellCounter:
         plt.close(fig)
         return fig_path
 
-    def report(self, root, output_dir="output", verbose=True, skip_repeats=()):
+    def report(self, root, output_dir="output", verbose=True, skip_repeats=(),
+               structure=None):
         """完整分析: 计数 → 汇总表 → 柱状图 → ANOVA
-        skip_repeats: 跳过无效 repeat (如 ("repeat2",))"""
+        skip_repeats: 跳过无效 repeat (如 ("repeat2",))
+        structure: 外部给定的 {repeat: {time: [image_paths]}}; 缺省按文件夹结构扫描
+        (命名助手的映射表会传这一项, 并配 parse_fn 解析非标准文件名)"""
         ensure_output_dir(output_dir)
-        structure = self.scan_structure(root, skip_repeats=skip_repeats)
+        if structure is None:
+            structure = self.scan_structure(root, skip_repeats=skip_repeats)
+        elif skip_repeats:
+            for r in skip_repeats:
+                structure.pop(r, None)
         df = self.count_all(structure, verbose=verbose)
         # 保存原始计数
         raw_csv = save_csv(df, f"{output_dir}/livedead_raw_counts.csv")
@@ -707,7 +717,7 @@ class LiveDeadCellCounter:
 
 
 def run(folder, output_dir="output", area_um2=None, backend="imagej",
-        skip_repeats=(), **engine_kwargs):
+        skip_repeats=(), structure=None, parse_fn=None, **engine_kwargs):
     """一键 LIVE/DEAD 细胞计数分析
 
     backend: "imagej" (默认, 开源 ImageJ 引擎 — 自适应阈值+Analyze Particles,
@@ -715,6 +725,8 @@ def run(folder, output_dir="output", area_um2=None, backend="imagej",
              "opencv" (旧的 Python 分水岭引擎, 仅保留作故障排查/回归对照,
              方法学上已被 ImageJ 取代)
     skip_repeats: 跳过无效 repeat (如 ("repeat2",))
+    structure / parse_fn: 可选; 命名助手生成的计数结构 + 文件名解析函数
+                          (见 labtoolbox.naming.plan_to_livedead / make_parse_fn)
     """
     if backend == "imagej":
         ij_kw = {k: engine_kwargs[k] for k in
@@ -723,5 +735,6 @@ def run(folder, output_dir="output", area_um2=None, backend="imagej",
         engine = ImageJEngine(**ij_kw)
     else:
         engine = CellCounterEngine(**engine_kwargs)
-    analyzer = LiveDeadCellCounter(engine=engine, area_um2=area_um2)
-    return analyzer.report(folder, output_dir, skip_repeats=skip_repeats)
+    analyzer = LiveDeadCellCounter(engine=engine, area_um2=area_um2, parse_fn=parse_fn)
+    return analyzer.report(folder, output_dir, skip_repeats=skip_repeats,
+                           structure=structure)

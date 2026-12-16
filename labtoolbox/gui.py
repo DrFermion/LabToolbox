@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 实验室工具箱 GUI 界面 (tkinter) - 支持中英文切换
-- 9 个标签页, 每个模块一个独立配置面板
+- 10 个标签页, 每个模块一个独立配置面板
 - 顶部 中/EN 切换按钮; 字体按平台自动选 (Windows 雅黑 / macOS PingFang / Linux Noto)
 - 统一入口: python -m labtoolbox.gui
 """
@@ -255,6 +255,7 @@ class LabToolboxApp:
         self._build_surfmetrics_tab()
         self._build_semtexture_tab()
         self._build_schematic_tab()
+        self._build_naming_tab()
 
     def _build_growth_tab(self):
         tab = ttk.Frame(self.notebook)
@@ -619,6 +620,209 @@ class LabToolboxApp:
                              folder=self.sc_folder.get(),
                              output_dir=self.sc_out.get(),
                              label=self.sc_label.get().strip() or "515 nm"))
+
+    def _build_naming_tab(self):
+        """命名助手: 文件夹/文件名 → 结构化字段预览 (规则优先, 可选 AI 兜底)."""
+        tab = ttk.Frame(self.notebook)
+        self.notebook.add(tab, text=tr("🧠 命名解析", self.lang))
+        self._notebook_tabs.append((tab, "🧠 命名解析"))
+        inner = ttk.LabelFrame(tab, text=tr("命名助手: 规则优先, 可选 AI 兜底 (只发送文件名, 不传图像)", self.lang))
+        inner.pack(fill="both", expand=True, padx=10, pady=10)
+        self._widgets.append((inner, "命名助手: 规则优先, 可选 AI 兜底 (只发送文件名, 不传图像)"))
+
+        self.nm_folder = tk.StringVar()
+        self._folder_row(inner, "图像根文件夹", self.nm_folder)
+
+        # ---- AI 设置 (用户自填 API; 本机 Ollama 走同一接口, 不用填 key) --------
+        try:
+            from labtoolbox.naming import load_ai_config
+            _cfg = load_ai_config()
+        except Exception:  # noqa: BLE001
+            _cfg = {"base_url": "", "model": "", "api_key": ""}
+        self.nm_base = tk.StringVar(value=_cfg.get("base_url", ""))
+        self.nm_model = tk.StringVar(value=_cfg.get("model", ""))
+        self.nm_key = tk.StringVar(value=_cfg.get("api_key", ""))
+
+        arow = ttk.Frame(inner)
+        arow.pack(fill="x", pady=(6, 0))
+        self.nm_ai = tk.BooleanVar(value=False)
+        cbtn = tk.Checkbutton(arow, text=tr("启用 AI 兜底（只把规则解析不了的路径名发给模型）", self.lang),
+                              variable=self.nm_ai, bg="#181825", fg="#cdd6f4",
+                              selectcolor="#313244", activebackground="#181825",
+                              activeforeground="#cdd6f4", highlightthickness=0,
+                              font=(self.font_family, 10))
+        cbtn.pack(side="left")
+        self._widgets.append((cbtn, "启用 AI 兜底（只把规则解析不了的路径名发给模型）"))
+
+        for label, var, show in (("API base URL", self.nm_base, ""),
+                                 ("模型 model", self.nm_model, ""),
+                                 ("API key", self.nm_key, "*")):
+            row = ttk.Frame(inner)
+            row.pack(fill="x", pady=2)
+            lbl = ttk.Label(row, text=tr(label, self.lang), width=18)
+            lbl.pack(side="left")
+            self._widgets.append((lbl, label))
+            ttk.Entry(row, textvariable=var, show=show).pack(side="left", fill="x",
+                                                             expand=True, padx=4)
+
+        brow = ttk.Frame(inner)
+        brow.pack(fill="x", pady=4)
+        b_save = ttk.Button(brow, text=tr("保存 AI 设置", self.lang), command=self._nm_save)
+        b_save.pack(side="left", padx=(0, 6))
+        self._widgets.append((b_save, "保存 AI 设置"))
+        b_test = ttk.Button(brow, text=tr("测试连接", self.lang), command=self._nm_test)
+        b_test.pack(side="left", padx=(0, 6))
+        self._widgets.append((b_test, "测试连接"))
+        b_run = ttk.Button(brow, text=tr("🔎 分析命名", self.lang), command=self._nm_analyze)
+        b_run.pack(side="left")
+        self._widgets.append((b_run, "🔎 分析命名"))
+
+        # ---- 预览表 -----------------------------------------------------------
+        cols = ("file", "species", "repeat", "time", "condition", "channel",
+                "field", "conf", "source", "status")
+        box = ttk.Frame(inner)
+        box.pack(fill="both", expand=True, pady=6)
+        self.nm_tree = ttk.Treeview(box, columns=cols, show="headings", height=8)
+        heads = {"file": "文件", "species": "物种", "repeat": "重复", "time": "时间h",
+                 "condition": "条件", "channel": "通道", "field": "视野",
+                 "conf": "置信", "source": "来源", "status": "状态"}
+        widths = {"file": 150, "species": 70, "repeat": 46, "time": 50, "condition": 74,
+                  "channel": 40, "field": 40, "conf": 44, "source": 56, "status": 44}
+        for c in cols:
+            self.nm_tree.heading(c, text=tr(heads[c], self.lang))
+            self.nm_tree.column(c, width=widths[c], stretch=(c == "file"), anchor="w")
+        ysb = ttk.Scrollbar(box, orient="vertical", command=self.nm_tree.yview)
+        self.nm_tree.configure(yscrollcommand=ysb.set)
+        self.nm_tree.pack(side="left", fill="both", expand=True)
+        ysb.pack(side="right", fill="y")
+        self.nm_tree.tag_configure("check", background="#4a3f22")
+
+        self.nm_status = tk.StringVar(value="")
+        slbl = tk.Label(inner, textvariable=self.nm_status, bg="#181825", fg="#a6adc8",
+                        anchor="w", font=(self.font_family, 9))
+        slbl.pack(fill="x")
+        self._nm_plan = None
+
+        frow = ttk.Frame(inner)
+        frow.pack(fill="x", pady=4)
+        b_exp = ttk.Button(frow, text=tr("💾 导出映射 CSV", self.lang), command=self._nm_export)
+        b_exp.pack(side="left", padx=(0, 6))
+        self._widgets.append((b_exp, "💾 导出映射 CSV"))
+        b_cnt = ttk.Button(frow, text=tr("🚀 用映射运行 LIVE/DEAD 计数", self.lang),
+                           command=self._nm_run_counter)
+        b_cnt.pack(side="left")
+        self._widgets.append((b_cnt, "🚀 用映射运行 LIVE/DEAD 计数"))
+
+    def _nm_cfg(self):
+        return {"base_url": self.nm_base.get().strip(), "model": self.nm_model.get().strip(),
+                "api_key": self.nm_key.get().strip(), "timeout": 60}
+
+    def _nm_save(self):
+        from labtoolbox.naming import save_ai_config
+        try:
+            pth = save_ai_config(self._nm_cfg())
+            self.nm_status.set(f"✅ {tr('AI 设置已保存: ', self.lang)}{pth}")
+        except Exception as e:  # noqa: BLE001
+            self.nm_status.set(f"❌ {e}")
+
+    def _nm_test(self):
+        cfg = self._nm_cfg()
+        self.nm_status.set(tr("⏳ 测试连接中...", self.lang))
+
+        def worker():
+            from labtoolbox.naming import test_connection
+            try:
+                msg = test_connection(cfg)
+                self.root.after(0, lambda: messagebox.showinfo(tr("AI 连接测试", self.lang), msg))
+                self.root.after(0, lambda: self.nm_status.set("✅ " + msg))
+            except Exception as e:  # noqa: BLE001
+                m = str(e) or e.__class__.__name__
+                self.root.after(0, lambda: messagebox.showerror(tr("AI 连接失败", self.lang), m))
+                self.root.after(0, lambda: self.nm_status.set("❌ " + m))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _nm_analyze(self):
+        folder = self.nm_folder.get().strip()
+        if not folder:
+            messagebox.showwarning(tr("提示", self.lang), tr("请先选择图像根文件夹", self.lang))
+            return
+        use_ai = bool(self.nm_ai.get())
+        cfg = self._nm_cfg() if use_ai else None
+        self.nm_status.set(tr("⏳ 解析中...", self.lang))
+        self._nm_plan = None
+
+        def worker():
+            from labtoolbox.naming import plan_folder
+            try:
+                df = plan_folder(folder, use_ai=use_ai, cfg=cfg)
+                self.root.after(0, lambda: self._nm_show(df))
+            except Exception as e:  # noqa: BLE001
+                m = str(e) or e.__class__.__name__
+                self.root.after(0, lambda: self.nm_status.set("❌ " + m))
+                self.root.after(0, lambda: messagebox.showerror(tr("错误", self.lang), m))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _nm_show(self, df):
+        from labtoolbox.naming import plan_summary
+        self._nm_plan = df
+        for iid in self.nm_tree.get_children():
+            self.nm_tree.delete(iid)
+
+        def cell(v, nd=0):
+            if v is None:
+                return "—"
+            try:
+                import pandas as pd
+                if pd.isna(v):
+                    return "—"
+            except Exception:  # noqa: BLE001
+                pass
+            return f"{float(v):.{nd}f}" if nd else str(v)
+
+        for _, r in df.head(500).iterrows():
+            vals = (r["file"], cell(r["species"]), cell(r["repeat"]), cell(r["time_h"]),
+                    cell(r["condition"]), cell(r["channel"]), cell(r["field_no"]),
+                    f"{float(r['confidence']):.2f}" if r["confidence"] == r["confidence"] else "—",
+                    str(r["source"]), tr("OK", self.lang) if r["status"] == "ok" else tr("待检查", self.lang))
+            tags = () if r["status"] == "ok" else ("check",)
+            self.nm_tree.insert("", "end", values=vals, tags=tags)
+        s = plan_summary(df)
+        extra = tr("（表内只显示前 500 行）", self.lang) if len(df) > 500 else ""
+        self.nm_status.set(
+            f"{tr('共', self.lang)} {s['n']} {tr('张图:', self.lang)} {s['ok']} {tr('可直接用', self.lang)}, "
+            f"{s['check']} {tr('待检查', self.lang)}" + (f", {s['ai_rows']} {tr('张经 AI', self.lang)}"
+                                                         if s["ai_rows"] else "") + extra)
+
+    def _nm_export(self):
+        if self._nm_plan is None:
+            messagebox.showwarning(tr("提示", self.lang), tr("请先分析命名", self.lang))
+            return
+        from labtoolbox.naming import write_plan_csv
+        pth = filedialog.asksaveasfilename(defaultextension=".csv",
+                                           initialfile="naming_plan.csv",
+                                           filetypes=[("CSV", "*.csv")])
+        if not pth:
+            return
+        write_plan_csv(self._nm_plan, pth)
+        self.nm_status.set(f"✅ {tr('映射表已保存: ', self.lang)}{pth}")
+
+    def _nm_run_counter(self):
+        if self._nm_plan is None:
+            messagebox.showwarning(tr("提示", self.lang), tr("请先分析命名", self.lang))
+            return
+        from labtoolbox.naming import make_parse_fn, plan_to_livedead
+        folder = self.nm_folder.get().strip()
+        try:
+            packed = plan_to_livedead(self._nm_plan, folder)
+        except Exception as e:  # noqa: BLE001
+            messagebox.showerror(tr("错误", self.lang), str(e))
+            return
+        out = getattr(self, "ldc_out", None)
+        out_dir = out.get() if out is not None else "output"
+        self.nm_status.set(f"🧠 {packed['n_used']}/{packed['n_rows']} → "
+                           + tr("运行 LIVE/DEAD 计数 (imagej)", self.lang))
+        self._run_async(ldc_run, folder=folder, output_dir=out_dir, backend="imagej",
+                        structure=packed["structure"], parse_fn=make_parse_fn(packed))
 
     def _imagej_status_text(self, lang=None):
         """ImageJ 探测状态 (细胞计数标签页提示; 语言切换时作为 callable 刷新)."""

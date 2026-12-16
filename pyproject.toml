@@ -55,7 +55,8 @@ packages = ["labtoolbox",
             "labtoolbox.contact_angle",
             "labtoolbox.contact_schematic",
             "labtoolbox.semtexture",
-            "labtoolbox.surfmetrics"]
+            "labtoolbox.surfmetrics",
+            "labtoolbox.naming"]
 
 [tool.setuptools.package-data]
 "*" = ["*.json", "*.yaml", "*.yml", "*.csv"]
