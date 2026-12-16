@@ -85,6 +85,67 @@ and nothing is downloaded on first use.
 
 Downloads: <https://github.com/DrFermion/LabToolbox/releases>
 
+### Step-by-step installation (no command line needed)
+
+No Python, no ImageJ, no Java to install: download one file, double-click, click Next. (A full Chinese walk-through with screenshots-style wording is in [README.md](README.md); more detail in [docs/INSTALL.md](docs/INSTALL.md).)
+
+**Which file?** Open the releases page, expand **Assets** under the newest (**Latest**) release:
+
+| Your computer | Download | Use it when |
+|---|---|---|
+| Windows 10/11 (64-bit) | `LabToolbox-Setup-<version>.exe` | Recommended installer (Start-menu entry, uninstaller) |
+| Windows 10/11 (64-bit) | `LabToolbox-Windows-x64.zip` | Portable: unzip and run, no admin rights needed |
+| Mac with Apple chip (M1/M2/M3/M4) | `LabToolbox-macOS-AppleSilicon.dmg` | Apple Silicon |
+| Mac with Intel CPU | `LabToolbox-macOS-Intel.dmg` | Intel Macs |
+
+Not sure which Mac you have? Apple menu → **About This Mac** → read the *Chip* line: "Apple M…" = Apple Silicon, "Intel" = Intel.
+
+**Windows — installer (recommended, ~3 minutes)**
+
+1. **Download** `LabToolbox-Setup-<version>.exe`. If the browser says the file may be harmful / isn't commonly downloaded, click **Keep**.
+2. **Double-click** it. If the blue **"Windows protected your PC"** box appears, click **More info** → **Run anyway**. (The app is free and unsigned — no paid code-signing certificate — so Windows shows this for every unsigned program. It is not a virus.)
+3. Click **Yes** on the "Do you want to allow this app to make changes to your device?" prompt.
+4. If the small **Select Setup Language** window appears, choose your language → **OK**.
+5. Click **Next** → keep the default folder `C:\Program Files\LabToolbox` → **Next** → optionally tick *Create a desktop shortcut* → **Next** → **Install** → wait 10–30 s → **Finish** (leave *Launch LabToolbox* ticked to open it right away).
+6. **Check it works:** open **LabToolbox** from the Start menu. You should see the title "🧪 LabToolbox", ten tabs along the top and the green status line at the bottom. Click the **🔬 LIVE/DEAD cell counter** tab: the ImageJ line should show a path — that is the bundled ImageJ, ready to use.
+7. **Uninstall:** Settings → Apps → Installed apps → **LabToolbox** → Uninstall.
+
+**Windows — portable ZIP**
+
+1. Download `LabToolbox-Windows-x64.zip`.
+2. Right-click the zip → **Extract All…** (or 7-Zip → Extract). ⚠️ Extract **everything**: `LabToolbox.exe` needs the `_internal` folder next to it — do not drag the .exe out alone.
+3. Open the extracted folder and double-click `LabToolbox.exe` (the first launch may take a few seconds while Windows scans it).
+4. Nothing is installed; delete the folder to remove it.
+
+**macOS**
+
+1. Download the DMG that matches your chip.
+2. Open the DMG and drag **LabToolbox** into **Applications**.
+3. First launch: in Applications, **right-click (or Control-click) LabToolbox → Open → Open** again. No "Open" in the menu? System Settings → Privacy & Security → scroll to the bottom → **Open Anyway** → enter your password → Open. Or in Terminal: `xattr -dr com.apple.quarantine /Applications/LabToolbox.app`. (This is Gatekeeper on an unnotarized app, not a damaged download.)
+4. Later launches work by double-click. Uninstall: drag LabToolbox from Applications to the Trash.
+
+**Upgrading:** download the new installer and install it over the old version (settings and outputs are kept) — no need to uninstall first.
+
+**Something went wrong?**
+
+| Problem | Fix |
+|---|---|
+| "Windows protected your PC" | **More info** → **Run anyway** |
+| Antivirus flags the installer | Add it to the trusted list and run again (unsigned personal builds are often heuristic false positives; you can upload the file to VirusTotal to double-check) |
+| Nothing happens on double-click | Wait 10–30 s (first launch unpacks/scans); make sure it is 64-bit Windows 10/11; don't run from inside the zip — extract first |
+| Portable build complains about missing files / imagej | Incomplete extraction — extract everything again so `_internal` sits next to `LabToolbox.exe` |
+| Mac says "is damaged and can't be opened" | Not corrupted: right-click → Open, or the `xattr` command above |
+| 32-bit Windows / very old OS | Not supported — requires 64-bit Windows 10/11 or macOS 11+ |
+
+**Command-line users (optional):**
+
+```bash
+pip install -e .                  # core dependencies (Python 3.9+)
+pip install -e ".[image]"         # extra image modules (opencv/Pillow)
+python -m labtoolbox.gui          # GUI
+labtoolbox --help                 # CLI
+```
+
 ### Bundled ImageJ (nothing to install)
 
 The LIVE/DEAD cell counter defaults to classic **ImageJ 1.54** (`Analyze Particles`).

@@ -4,25 +4,116 @@
 
 Ruinong Pan 的生物医学实验室分析工具集 — 将 OneDrive 共享文件夹中的零散程序整合为统一、模块化、可扩展的工具箱。
 
-## 📥 下载与安装
+## 📥 下载与安装（手把手教程）
 
-每个平台一个桌面应用；安装包 / DMG **内置 ImageJ 1.54 与私有 Java 运行时**，无需安装
-Python / ImageJ / Java，首次使用不联网下载。
+不用装 Python、不用装 ImageJ、不用装 Java——下载一个安装包、双击、下一步下一步，装完就能用。下面按你的电脑对号入座，照着做就行。
 
-| 平台 | 文件 | 说明 |
+### 第 0 步：下载哪个文件？
+
+先在 [Releases 下载页](https://github.com/DrFermion/LabToolbox/releases) 找到最上面标着 **Latest** 的那个版本，展开它的 **Assets** 列表，按你的电脑选：
+
+| 你的电脑 | 下载这个 | 说明 |
 |---|---|---|
-| 🪟 Windows 10/11 (x64) | `LabToolbox-Setup-<版本>.exe` | 安装版（推荐，中文/英文向导，带卸载） |
-| 🪟 Windows 10/11 (x64) | `LabToolbox-Windows-x64.zip` | 便携版（解压即用，无需安装） |
-| 🍎 macOS 11+ · Apple 芯片 | `LabToolbox-macOS-AppleSilicon.dmg` | M1/M2/M3/M4 原生 |
-| 🍎 macOS 11+ · Intel | `LabToolbox-macOS-Intel.dmg` | Intel Mac 原生 |
+| 🪟 Windows 10/11（64 位） | `LabToolbox-Setup-<版本>.exe` | **推荐**，安装版，开始菜单有入口、可在设置里卸载 |
+| 🪟 Windows 10/11（64 位） | `LabToolbox-Windows-x64.zip` | 便携版，不想安装/没有管理员权限时用，解压就能用 |
+| 🍎 Mac（Apple 芯片 M1/M2/M3/M4） | `LabToolbox-macOS-AppleSilicon.dmg` | 原生 Apple 芯片版 |
+| 🍎 Mac（Intel 处理器） | `LabToolbox-macOS-Intel.dmg` | 老款 Intel Mac 用 |
 
-> ⚠️ 发布包**未签名**（没有 Windows 代码签名证书，也没有 Apple Developer ID / 公证）：
-> Windows 首次运行 SmartScreen 提示「更多信息 → 仍要运行」；macOS 首次启动需
-> 「按住 Control 点按 → 打开」，或执行
-> `xattr -dr com.apple.quarantine /Applications/LabToolbox.app`。
-> 完整步骤、常见问题与「以后如何加签名」见 **[docs/INSTALL.md](docs/INSTALL.md)**。
+- **不确定 Mac 是哪种芯片？** 点屏幕左上角的苹果图标 →「关于本机」，看「芯片」那一行：写着 Apple M… 就用 AppleSilicon，写着 Intel 就用 Intel。
+- **不确定 Windows 是不是 64 位？** 设置 → 系统 → 系统信息，看「系统类型」：写着「64 位操作系统」就行（32 位不支持）。
 
-下载页：<https://github.com/DrFermion/LabToolbox/releases>
+---
+
+### 一、Windows 安装版（推荐，大约 3 分钟）
+
+**第 1 步：下载**
+在下载页 Assets 里点 `LabToolbox-Setup-<版本>.exe`，存到「下载」文件夹。如果浏览器提示「此文件可能有害 / 不常下载」→ 点「保留」或「仍要下载」。
+
+**第 2 步：双击运行**
+双击刚下载的 `LabToolbox-Setup-<版本>.exe`。如果弹出蓝色的 **「Windows 已保护你的电脑」**，点 **更多信息** → **仍要运行**。
+（原因：这是个人维护的免费工具，没有花钱买微软的代码签名证书，Windows 对没签名的程序都会这么提示，不是病毒。）
+
+**第 3 步：允许管理员权限**
+如果弹出 **「你要允许此应用对你的设备进行更改吗？」** → 点 **是**。
+
+**第 4 步：选择安装语言**
+如果先弹出一个小小的 **Select Setup Language / 选择安装语言** 窗口 → 选 **中文(简体)** → 点 **确定**。
+
+**第 5 步：一路「下一步」**
+1. 欢迎页 → 点 **下一步**
+2. 安装位置 → 保持默认的 `C:\Program Files\LabToolbox`，直接点 **下一步**
+3. 附加任务 → 想往桌面放图标就勾上「创建桌面快捷方式」（不勾也没关系，开始菜单里也有）→ **下一步**
+4. 点 **安装** → 等进度条走完（大约 10–30 秒）→ **完成**
+   （最后一页的「运行 LabToolbox」默认勾着，点完成就会自动打开；没勾就去开始菜单找）
+
+**第 6 步：确认装好了**
+从开始菜单（或桌面快捷方式）打开 **LabToolbox**。看到窗口标题是「🧪 实验室工具箱 LabToolbox」，下面有一排 10 个标签页（…生长曲线 …命名解析），最底部状态栏是绿字「就绪…」——装好了。
+可以顺手点一下 **🔬 LIVE/DEAD 细胞计数** 标签页，看到「ImageJ: …」后面跟着白色路径文字，说明内置的 ImageJ 正常。
+
+**第 7 步：卸载（不需要了就删）**
+设置 → 应用 → 已安装的应用 → 找到 **LabToolbox** → 卸载。
+
+---
+
+### 二、Windows 便携版（不想安装 / 没有管理员权限）
+
+1. 下载 `LabToolbox-Windows-x64.zip`。
+2. **右键压缩包 → 「全部解压缩…」** → 选个文件夹 → 解压。
+   ⚠️ 一定要「全部解压缩」，不要只把里面的 `LabToolbox.exe` 单独拖出来——程序需要旁边的 `_internal` 等文件夹一起才能跑。
+3. 打开解压出来的文件夹，双击里面的 `LabToolbox.exe`（第一次打开可能等几秒，系统在扫描新程序）。
+4. 不需要安装、不会写注册表；不用了直接把这个文件夹删掉即可。
+
+---
+
+### 三、macOS
+
+1. 按第 0 步选好对应芯片的 `.dmg` 并下载。
+2. 双击打开 `.dmg` → 把 **LabToolbox** 图标拖进右侧的 **应用程序（Applications）** 文件夹。
+3. 第一次打开：进「应用程序」文件夹，**右键点击（或按住 Control 键点按）LabToolbox → 打开 → 再点「打开」**。
+   如果右键没有「打开」：打开 系统设置 → 隐私与安全性 → 拉到最下面 → 点 **仍要打开** → 输入开机密码 → 打开。
+   也可以在「终端」里执行这一行（效果一样，不是文件坏了，是苹果对没公证的软件先拦一下）：
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/LabToolbox.app
+   ```
+4. 之后再打开就可以正常双击了。卸载：把「应用程序」里的 LabToolbox 拖到废纸篓。
+
+---
+
+### 四、以后升级到新版
+
+重新下载新版安装包再装一遍即可（覆盖安装，之前的结果和设置不受影响）；便携版就解压新版本的 zip。**不用先卸载旧版**。
+
+---
+
+### 五、装不上 / 打不开？对照这张表
+
+| 遇到的情况 | 怎么做 |
+|---|---|
+| Windows 弹「Windows 已保护你的电脑」 | 点 **更多信息** → **仍要运行** |
+| 浏览器提示文件可能有害/不常下载 | 点「保留」/「仍要下载」 |
+| 杀毒软件报病毒/拦截 | 添加到信任区后重新运行（未签名的个人程序常被启发式误报；介意的话可以把安装包传 VirusTotal 扫一下） |
+| 双击后半天没反应 | 等 10–30 秒（首次启动在解压/扫描）；确认是 64 位 Windows 10/11；不要从压缩包里直接双击，要先解压 |
+| 便携版报错缺文件 / 找不到 imagej | 没解压完整——删掉重新「全部解压缩」，确保 `_internal` 文件夹和 `LabToolbox.exe` 在同一个目录 |
+| 安装版提示找不到 ImageJ | 正常不应出现（已内置）；先确认装的是安装版不是只拷了 exe；仍不行请反馈 |
+| Mac 提示「已损坏，无法打开」或「无法验证开发者」 | 不是文件坏了，按上面第三步用右键「打开」或 `xattr` 命令放行 |
+| 32 位 Windows / 很老的系统 | 不支持，需要 64 位 Windows 10/11 或 macOS 11 及以上 |
+
+更细的说明（签名、内置 ImageJ/Java 的路径、许可证等）见 **[docs/INSTALL.md](docs/INSTALL.md)**。
+
+---
+
+### 六、给会用命令行的人（可选）
+
+不想用安装包，也可以从源码运行（需要 Python 3.9+）：
+
+```bash
+pip install -e .                  # 基础依赖
+pip install -e ".[image]"         # 需要图像处理模块 (opencv/Pillow) 时加装
+python -m labtoolbox.gui          # 打开图形界面
+labtoolbox --help                 # 或命令行
+```
+
+不需要命令行的同学请直接忽略这一节。
 
 ## 📦 已整合模块
 
@@ -72,7 +163,7 @@ labtoolbox schematic --input "AFM 数据目录" --out 结果目录 --label "515 
 ```
 🧪 实验室工具箱 LabToolbox
 ┌──────────────────────────────────────────────┐
-│ [📈 生长曲线] [🔬 LIPSS/DLOA] [🧭 织构一致性] [🧫 XDLVO] [🦠 LIVE/DEAD] [💧 接触角] [🔬 细胞计数] [🏔️ 表面形貌] [✏️ 接触示意] │
+│ [📈 生长曲线] [🔬 LIPSS/DLOA] [🧫 XDLVO] [🦠 LIVE/DEAD] [💧 接触角] [🔬 细胞计数] [🏔️ 表面形貌] [🧭 织构一致性] [📐 接触示意] [🧠 命名解析] │
 │                                                                      │
 │  每个标签页 = 一个模块的配置面板                                     │
 │  (选文件/填参数 → 点"运行" → 结果自动输出)                          │
@@ -80,7 +171,7 @@ labtoolbox schematic --input "AFM 数据目录" --out 结果目录 --label "515 
 ```
 
 - 启动: `python -m labtoolbox.gui`
-- 9 个独立标签页（含接触几何示意图与织构一致性）, 参数可视化填写
+- 10 个独立标签页（含接触几何示意图、织构一致性与命名解析）, 参数可视化填写
 - 分析结果自动保存到输出目录, 完成弹窗提示
 
 ## 🧩 模块化设计 (为扩展而生)
