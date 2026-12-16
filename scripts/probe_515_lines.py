@@ -19,9 +19,9 @@ OUT = r"E:\LabToolbox\output\afm_515_newtemplate_probe"
 os.makedirs(OUT, exist_ok=True)
 
 FILES = [
-    ("LIPSS", os.path.join(BASE, "260827_SZ", "515LIPSS-5x5_area1.ibw")),
-    ("LIPSS", os.path.join(BASE, "260827_SZ", "515LIPSS-10x10_area2.ibw")),
-    ("NP", os.path.join(BASE, "260901_SZ", "515 NP-10x10-area1.ibw")),
+    ("LIPSS", os.path.join(BASE, "AFM_515nm-maps_20260827", "515LIPSS-5x5_area1.ibw")),
+    ("LIPSS", os.path.join(BASE, "AFM_515nm-maps_20260827", "515LIPSS-10x10_area2.ibw")),
+    ("NP", os.path.join(BASE, "AFM_515nm-maps_20260901", "515 NP-10x10-area1.ibw")),
 ]
 
 

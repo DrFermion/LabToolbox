@@ -2,17 +2,17 @@
 """
 recount_515_singlegreen_imagej.py — 515nm 单绿染 (SYTO9 单染, 无 PI) 总菌计数 (ImageJ 引擎)
 
-数据集: Live_Dead Bacteria Test/515-singlegreen/
+数据集: Live_Dead Bacteria Test/LIVE-DEAD_515nm-SYTO9-single-green_20260923/
   结构: <species>/<repeat>/<time>/<region>-<n>.tif
   species ∈ {E.coli, S.aureus};  repeat ∈ {repeat 1..3};  time ∈ {3h, 6h, 8h, 24h}
   region ∈ {c=control, 1=LIPSS, 2=Nanopillar} (同一块样品的三个处理区)
 单绿染 = 只染 SYTO9 无 PI → 计的是总附着菌数 (不分死活)。
 
 文件名无 -g/-r 后缀 → 复制为 {region}-{n}-g.tif 强制宏走绿通道, 计数后映射回原名。
-方法学与 ss-control / 515nm 一致: 自适应阈值 (背景众数+40) + Analyze Particles 3-500px。
+方法学与 LIVE-DEAD_316L-control-SYTO9-total_20260909 / 515nm 一致: 自适应阈值 (背景众数+40) + Analyze Particles 3-500px。
 视野面积 (40X): 46946.10 µm² → density [cells/cm²] = count/µm² × 1e8。
 
-筛查政策 (2026-09-24, 本数据集专用 — 与 ss-control 的强制 k=5×MAD 修剪不同):
+筛查政策 (2026-09-24, 本数据集专用 — 与 LIVE-DEAD_316L-control-SYTO9-total_20260909 的强制 k=5×MAD 修剪不同):
   · 剔除: 仅阈值失效图 (直方图众数 bg≥250 → bg+40>255, count=0 为假零), 例 S.aureus/24h/2-3。
   · MAD 只作诊断列 (mad_mult / mad_flag), 不强制剔除 —— 本数据集多组视野高度均匀
     (5×MAD 低至中位数的 5~15%, 强制修剪会丢掉 ±15% 内的正常视野, 如 8h LIPSS 组);
@@ -43,7 +43,7 @@ import pandas as pd
 import tifffile
 
 BASE = (r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - Ruinong Pan_"
-        r"Antibacterial Surfaces\Live_Dead Bacteria Test\515-singlegreen")
+        r"Antibacterial Surfaces\Live_Dead Bacteria Test\LIVE-DEAD_515nm-SYTO9-single-green_20260923")
 AREA_UM2 = 46946.10
 SPECIES = ("E.coli", "S.aureus")
 REPEATS = ("repeat 1", "repeat 2", "repeat 3")

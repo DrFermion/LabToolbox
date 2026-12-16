@@ -30,10 +30,10 @@ MIRROR = r"E:\LabToolbox\output\afm_515_zsr_template"
 BAND = (258.0, 772.0)          # 515 nm 激光: LIPSS 周期物理上落在 0.5λ~1.5λ
 
 GROUPS = [
-    ("VirginSS", "260825_SZ", "*.ibw", "hv"),
-    ("LIPSS", "260827_SZ", "*.ibw", "cross"),
-    ("LIPSS", "260901_SZ", "*LIPSS*.ibw", "cross"),
-    ("Nanopillar", "260901_SZ", "*NP*.ibw", "hv"),
+    ("VirginSS", "AFM_515nm-maps_20260825", "*.ibw", "hv"),
+    ("LIPSS", "AFM_515nm-maps_20260827", "*.ibw", "cross"),
+    ("LIPSS", "AFM_515nm-maps_20260901", "*LIPSS*.ibw", "cross"),
+    ("Nanopillar", "AFM_515nm-maps_20260901", "*NP*.ibw", "hv"),
 ]
 
 

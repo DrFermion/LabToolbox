@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""build_drycontrol_report.py — 2026-12-14-drycontrol (316L 对照 repeat 1) 报告 (md -> docx -> pdf)
+"""build_drycontrol_report.py — LIVE-DEAD_316L-control-wet-vs-air-dried_20261216 (316L 对照 repeat 1) 报告 (md -> docx -> pdf)
 
 读取 imagej_counts/livedead_raw_counts.csv + acquisition_qc.csv, 生成:
   <dataset>/drycontrol_report_20261216.md / .docx / .pdf
@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from md_to_docx import md_to_docx  # noqa: E402
 
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
-      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/2026-12-14-drycontrol')
+      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_316L-control-wet-vs-air-dried_20261216')
 OUT = os.path.join(DS, 'imagej_counts')
 MIRROR = 'E:/LabToolbox/output/drycontrol_20261216'
 PERSONAL = ('F:/OneDrive - University of Dundee/Ruinong_Pan_Personal/'
@@ -105,10 +105,10 @@ def main():
     A = L.append
     A('# 316L polished control — LIVE/DEAD, wet versus fully air-dried staining')
     A('')
-    A(f'## Dataset `2026-12-14-drycontrol`, repeat 1: data report')
+    A(f'## Dataset `LIVE-DEAD_316L-control-wet-vs-air-dried_20261216`, repeat 1: data report')
     A('')
     A('* **Date:** 16 December 2026')
-    A('* **Data:** `Live_Dead Bacteria Test/2026-12-14-drycontrol/repeat 1/` (58 TIFF)')
+    A('* **Data:** `Live_Dead Bacteria Test/LIVE-DEAD_316L-control-wet-vs-air-dried_20261216/repeat 1/` (58 TIFF)')
     A('* **Status:** repeat 1 only. `repeat 2` and `repeat 3` exist as empty folders and contain no images.')
     A('')
     A('---')
@@ -328,12 +328,12 @@ def main():
     shutil.copy2(os.path.join(DS, 'figures', 'drycontrol_wet_vs_dry.png'),
                  os.path.join(PERSONAL, 'figures', 'drycontrol_wet_vs_dry.png'))
 
-    readme = f"""# LIVE/DEAD 干燥流程对照 (2026-12-14-drycontrol, repeat 1)
+    readme = f"""# LIVE/DEAD 干燥流程对照 (LIVE-DEAD_316L-control-wet-vs-air-dried_20261216, repeat 1)
 
 双语说明 / Bilingual note
 
 ## 中文
-- 数据: 共享文件夹 `Live_Dead Bacteria Test/2026-12-14-drycontrol/repeat 1/` — 58 张 TIFF, 29 对视野,
+- 数据: 共享文件夹 `Live_Dead Bacteria Test/LIVE-DEAD_316L-control-wet-vs-air-dried_20261216/repeat 1/` — 58 张 TIFF, 29 对视野,
   仅 316L 抛光不锈钢对照样品, 无 LIPSS / 纳米柱。
 - 两种流程: 湿法 (文件名不带后缀: 3, 3.5, 5, 7h) / 完全风干 (文件名后缀 dry: 3.5dry, 5hdry)。
   `5h-r1.tif` 是 5 h 湿法第 1 视野的红通道图 (漏写 h), 与 `5-g1.tif` 配对。
@@ -347,7 +347,7 @@ def main():
 - 菌种: 文件名没有记录; 图像形态为杆状 (长约 2 µm, 长宽比 2–2.5) → 按 E. coli 记, 待确认。
 
 ## English
-- Data: shared folder `Live_Dead Bacteria Test/2026-12-14-drycontrol/repeat 1/` — 58 TIFF, 29 field pairs,
+- Data: shared folder `Live_Dead Bacteria Test/LIVE-DEAD_316L-control-wet-vs-air-dried_20261216/repeat 1/` — 58 TIFF, 29 field pairs,
   316L polished control coupons only, no LIPSS / nanopillar.
 - Two routes: wet (no suffix: 3, 3.5, 5, 7h) and fully air-dried (suffix dry: 3.5dry, 5hdry).
   `5h-r1.tif` is the red-channel image of field 1 of the 5 h wet set (typo in the name); paired with `5-g1.tif`.

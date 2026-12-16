@@ -12,7 +12,7 @@ Usage
       --focus "repeat 3" \
       --counts "repeat 1=<...>/imagej_counts" --counts "repeat 2=<...>/imagej_counts_repeat2" \
       --counts "repeat 3=<...>/imagej_counts_repeat3" \
-      --out "F:/.../650nm-20261014/650nm_LIVE-DEAD_repeat3_summary_20261029.pdf"
+      --out "F:/.../LIVE-DEAD_650nm-batchA_20261014/650nm_LIVE-DEAD_repeat3_summary_20261029.pdf"
 """
 from __future__ import annotations
 
@@ -404,7 +404,7 @@ def main():
     # 7 --------------------------------------------------------------
     doc.add_heading('7. Data and provenance', level=1)
     add_bullets(doc, [
-        'Raw images: Live_Dead Bacteria Test/650nm-20261014/<species>/%s/<time>/.' % focus,
+        'Raw images: Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014/<species>/%s/<time>/.' % focus,
         'Counts: imagej_counts_%s/<species>/livedead_raw_counts.csv (same ImageJ macro and size '
         'rule as the earlier repeats).' % focus_tag.replace('repeat', 'repeat'),
         'Figures and summary CSVs: E:\\LabToolbox\\output\\650_repeat3_%s\\figs '

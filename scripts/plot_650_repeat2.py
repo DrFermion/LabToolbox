@@ -55,7 +55,7 @@ SURF_COLOR = {'c': '#9E9E9E', '1': '#1565C0', '2': '#EF6C00', '3': '#6A1B9A'}
 C_LIVE, C_DEAD = '#2E7D32', '#C62828'
 DEMO_TAG = 'TEMPLATE - layout preview; repeat-2 values are placeholders, NOT measurements'
 R1_DIR = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
-          'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/650nm-20261014/imagej_counts')
+          'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014/imagej_counts')
 
 
 def load_raw(path, keep_red_only=True):

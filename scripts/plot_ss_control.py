@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-plot_ss_control.py — ss-control 单绿染总菌柱状图 (mean ± SD, 标 P 值)
+plot_ss_control.py — LIVE-DEAD_316L-control-SYTO9-total_20260909 单绿染总菌柱状图 (mean ± SD, 标 P 值)
 
-数据源: ss-control/imagej_counts/ss_control_raw.csv (含 repeat/time/outlier 列)
+数据源: LIVE-DEAD_316L-control-SYTO9-total_20260909/imagej_counts/ss_control_raw.csv (含 repeat/time/outlier 列)
 纵轴: total bacteria (cells/cm²) — 40X 视野面积 46946.10 µm² 归一化
 检验: 3h vs 5h Mann-Whitney U (非参数, 小样本偏态稳健) + Welch t-test
 颜色: 中性蓝紫 (不碰红/绿 — 红绿只表示死活, 见 livedead 技能硬规则)
@@ -27,7 +27,7 @@ for fp in [r"C:\Windows\Fonts\msyh.ttc", r"C:\Windows\Fonts\simhei.ttf"]:
         break
 
 BASE = (r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - Ruinong Pan_"
-        r"Antibacterial Surfaces\Live_Dead Bacteria Test\ss-control")
+        r"Antibacterial Surfaces\Live_Dead Bacteria Test\LIVE-DEAD_316L-control-SYTO9-total_20260909")
 RAW = os.path.join(BASE, "imagej_counts", "ss_control_raw.csv")
 OUT_POOLED = os.path.join(BASE, "imagej_counts", "ss_control_bar.png")
 OUT_BYREP = os.path.join(BASE, "imagej_counts", "ss_control_bar_by_repeat.png")

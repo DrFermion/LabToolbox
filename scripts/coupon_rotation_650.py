@@ -52,7 +52,7 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import FuncFormatter
 
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
-      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/650nm-20261014')
+      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014')
 SPECIES = [('E.coli', 'E. coli'), ('S.aureus', 'S. aureus')]
 TIMES = ['3h', '5h', '7h', '24h']
 AREAS = [('1', 'LIPSS'), ('2', 'Nano')]

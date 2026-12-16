@@ -61,9 +61,9 @@ R_SA = 450.0
 DG_CSV = r"E:\LabToolbox\output\xdlvo_515nm_20260912\xdlvo_515nm_dG.csv"
 DELIVERED = r"E:\LabToolbox\output\xdlvo_protein_20260912\protein_matrix_common.csv"
 AFM = {
-    "LIPSS": r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - Ruinong Pan_Antibacterial Surfaces\AFM Steel Samples\515 samples\260827_SZ\515LIPSS-10x10_area2.ibw",
-    "Nanopillar": r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - Ruinong Pan_Antibacterial Surfaces\AFM Steel Samples\515 samples\260901_SZ\515 NP-10x10-area1.ibw",
-    "Control": r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - Ruinong Pan_Antibacterial Surfaces\AFM Steel Samples\515 samples\260825_SZ\VirginSS-6_512points-unflattened.ibw",
+    "LIPSS": r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - Ruinong Pan_Antibacterial Surfaces\AFM Steel Samples\515 samples\AFM_515nm-maps_20260827\515LIPSS-10x10_area2.ibw",
+    "Nanopillar": r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - Ruinong Pan_Antibacterial Surfaces\AFM Steel Samples\515 samples\AFM_515nm-maps_20260901\515 NP-10x10-area1.ibw",
+    "Control": r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - Ruinong Pan_Antibacterial Surfaces\AFM Steel Samples\515 samples\AFM_515nm-maps_20260825\VirginSS-6_512points-unflattened.ibw",
 }
 
 

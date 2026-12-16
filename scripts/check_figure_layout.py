@@ -71,7 +71,7 @@ def overlaps(tag):
 def main():
     os.makedirs(OUT, exist_ok=True)
     total = 0
-    z, px, py = load(r"\260827_SZ\515LIPSS-5x5_area1.ibw")
+    z, px, py = load(r"\AFM_515nm-maps_20260827\515LIPSS-5x5_area1.ibw")
     plot3d(z, px, py, os.path.join(OUT, "3d.png"), z_mode="real", title="layout probe (3D)")
     total += overlaps("plot3d")
 
@@ -80,7 +80,7 @@ def main():
     total += overlaps("plot_profiles")
 
     grid = []
-    for rel in sorted(glob.glob(BASE + r"\260901_SZ\*NP*.ibw"))[:6]:
+    for rel in sorted(glob.glob(BASE + r"\AFM_515nm-maps_20260901\*NP*.ibw"))[:6]:
         zg, pxg, pyg = load(rel[len(BASE):])
         grid.append((os.path.basename(rel).rsplit(".", 1)[0], zg, pxg, surface_metrics(zg, pxg, pyg)))
     plot_grid(grid, os.path.join(OUT, "grid.png"), title="layout probe (grid)", z_mode="real")

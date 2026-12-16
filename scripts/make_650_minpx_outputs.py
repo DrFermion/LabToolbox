@@ -22,7 +22,7 @@ from matplotlib.lines import Line2D
 from scipy import stats
 
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
-      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/650nm-20261014')
+      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014')
 OUT = os.path.join(DS, 'imagej_counts_no_minpx')
 BACKUP = 'E:/LabToolbox/output/650_minpx_20261018/backup'
 SPECIES = [('E.coli', 'E. coli'), ('S.aureus', 'S. aureus')]

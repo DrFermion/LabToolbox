@@ -66,9 +66,9 @@ GROUPS = [
     # label, image glob, period band (nm), allow contrast-enhanced (_e) copies
     #   515 nm folders only hold the _e copies; the _crop_scalebar() inside the module
     #   removes the instrument footer band that comes with them.
-    ("515nm_LIPSS", os.path.join(SEM_ROOT, "515nm", "LIPSS_regions", "*.bmp"), (240.0, 800.0), True),
-    ("650nm_LIPSS", os.path.join(SEM_ROOT, "650nm", "LIPSS", "*", "*.bmp"), (380.0, 1200.0), False),
-    ("650nm_NP", os.path.join(SEM_ROOT, "650nm", "Nanopillars", "*", "*", "*.bmp"), (380.0, 1200.0), False),
+    ("515nm_LIPSS", os.path.join(SEM_ROOT, "SEM_515nm-LIPSS-nanopillar_20260622", "LIPSS_regions", "*.bmp"), (240.0, 800.0), True),
+    ("650nm_LIPSS", os.path.join(SEM_ROOT, "SEM_650nm-LIPSS-nanopillars_20261026-20261120", "LIPSS", "*", "*.bmp"), (380.0, 1200.0), False),
+    ("650nm_NP", os.path.join(SEM_ROOT, "SEM_650nm-LIPSS-nanopillars_20261026-20261120", "Nanopillars", "*", "*", "*.bmp"), (380.0, 1200.0), False),
 ]
 
 GREEN, YELLOW, RED = 2, 1, 0

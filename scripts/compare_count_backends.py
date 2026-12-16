@@ -13,7 +13,7 @@ from labtoolbox.livedead_cellcounter.cellcounter import (
     LiveDeadCellCounter, CellCounterEngine, ImageJEngine)
 
 BASE = r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - Ruinong Pan_Antibacterial Surfaces\Live_Dead Bacteria Test"
-ROOTS = [os.path.join(BASE, "515nm"), os.path.join(BASE, "515nm-filter_paper")]
+ROOTS = [os.path.join(BASE, "LIVE-DEAD_515nm-coverslip_20260826"), os.path.join(BASE, "LIVE-DEAD_515nm-filterpaper_20260904")]
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "output", "compare_counters")
 
 

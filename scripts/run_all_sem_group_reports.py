@@ -8,13 +8,13 @@ ROOT = (r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) çš„æ–
         r"Ruinong Pan_Antibacterial Surfaces\SEM-EDX graphics\02_SEM_raw_images")
 
 JOBS = [
-    (os.path.join(ROOT, "515nm", "LIPSS_regions"), "515 nm LIPSS coupons (position 1)", dict(mixed=False)),
-    (os.path.join(ROOT, "515nm", "nanopillar_regions"), "515 nm nanopillar coupons (position 2)", dict(mixed=False)),
-    (os.path.join(ROOT, "515-8_and_polished_surface"),
+    (os.path.join(ROOT, "SEM_515nm-LIPSS-nanopillar_20260622", "LIPSS_regions"), "515 nm LIPSS coupons (position 1)", dict(mixed=False)),
+    (os.path.join(ROOT, "SEM_515nm-LIPSS-nanopillar_20260622", "nanopillar_regions"), "515 nm nanopillar coupons (position 2)", dict(mixed=False)),
+    (os.path.join(ROOT, "SEM_515-8-and-polished_20260804"),
      "515-8 reference set: LIPSS / nanopillar / polished at 3k and 12k", dict(mixed=True)),
 ]
 for s in ["2N", "4N", "9N", "10N", "13N", "14N", "15N", "17N", "18N"]:
-    JOBS.append((os.path.join(ROOT, "650nm", "Nanopillars", s),
+    JOBS.append((os.path.join(ROOT, "SEM_650nm-LIPSS-nanopillars_20261026-20261120", "Nanopillars", s),
                  f"650 nm nanopillar coupon {s}", dict(mixed=False, coupon=s)))
 
 only = sys.argv[1:]          # optional: run only these group names

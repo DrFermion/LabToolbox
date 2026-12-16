@@ -39,9 +39,9 @@ from labtoolbox.semtexture import texture as T               # noqa: E402
 SEM_ROOT = (r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - "
             r"Ruinong Pan_Antibacterial Surfaces\SEM-EDX graphics\02_SEM_raw_images")
 GROUP_DIRS = {
-    "515nm_LIPSS": os.path.join(SEM_ROOT, "515nm", "LIPSS_regions"),
-    "650nm_LIPSS": os.path.join(SEM_ROOT, "650nm", "LIPSS"),
-    "650nm_NP": os.path.join(SEM_ROOT, "650nm", "Nanopillars"),
+    "515nm_LIPSS": os.path.join(SEM_ROOT, "SEM_515nm-LIPSS-nanopillar_20260622", "LIPSS_regions"),
+    "650nm_LIPSS": os.path.join(SEM_ROOT, "SEM_650nm-LIPSS-nanopillars_20261026-20261120", "LIPSS"),
+    "650nm_NP": os.path.join(SEM_ROOT, "SEM_650nm-LIPSS-nanopillars_20261026-20261120", "Nanopillars"),
 }
 GROUP_TITLE = {
     "515nm_LIPSS": "515 nm LIPSS (reference)",

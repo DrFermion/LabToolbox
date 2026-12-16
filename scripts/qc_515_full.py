@@ -2,7 +2,7 @@
 """
 qc_515_full.py — 515nm 两组 LIVE/DEAD 全量 QC 图生成 (ImageJ 圈+编号)
 与 recount_livedead_515_imagej.py 相同的数据范围:
-  515nm repeat1 (skip repeat2/3) + 515nm-filter_paper repeat1, 各 1h/3h/5h
+  515nm repeat1 (skip repeat2/3) + LIVE-DEAD_515nm-filterpaper_20260904 repeat1, 各 1h/3h/5h
 QC PNG 输出: scripts/output/recount_livedead_515/qc/<组名>/<时间目录>/<file>_qc.png
 """
 import os
@@ -15,8 +15,8 @@ from labtoolbox.livedead_cellcounter.cellcounter import ImageJEngine
 BASE = (r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - Ruinong Pan_"
         r"Antibacterial Surfaces\Live_Dead Bacteria Test")
 GROUPS = [
-    {"name": "515nm_coverslip", "root": os.path.join(BASE, "515nm"), "skip": ("repeat2",)},
-    {"name": "515nm_filter_paper", "root": os.path.join(BASE, "515nm-filter_paper"), "skip": ()},
+    {"name": "515nm_coverslip", "root": os.path.join(BASE, "LIVE-DEAD_515nm-coverslip_20260826"), "skip": ("repeat2",)},
+    {"name": "515nm_filter_paper", "root": os.path.join(BASE, "LIVE-DEAD_515nm-filterpaper_20260904"), "skip": ()},
 ]
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output",
                    "recount_livedead_515", "qc")

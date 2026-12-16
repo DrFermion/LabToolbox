@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""drycontrol_qc_table.py — 2026-12-14-drycontrol: 采集质量表 (曝光 / 亮度 / 大团块占比)
+"""drycontrol_qc_table.py — LIVE-DEAD_316L-control-wet-vs-air-dried_20261216: 采集质量表 (曝光 / 亮度 / 大团块占比)
 
 读每张 tif 的 ImageDescription 曝光 + 像素统计 (阈值 40, 8-连通):
   mean_gray, p99.9, fg_frac (阈值>40 像素占比), n_big (>500 px 连通域数), big_px_frac (>500 px 占比)
@@ -16,7 +16,7 @@ import tifffile
 from scipy import ndimage as ndi
 
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
-      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/2026-12-14-drycontrol')
+      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_316L-control-wet-vs-air-dried_20261216')
 REP = os.path.join(DS, 'repeat 1')
 OUT = os.path.join(DS, 'imagej_counts')
 MIRROR = 'E:/LabToolbox/output/drycontrol_20261216'

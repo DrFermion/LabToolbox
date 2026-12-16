@@ -2,7 +2,7 @@
 """
 recount_livedead_515_imagej.py — 515nm 两组 LIVE/DEAD 重计数 (ImageJ 引擎) + 统计报告
 - 515nm (盖玻片): 自动忽略数据不全的 repeat2 (10x 图), repeat3 空目录自动跳过
-- 515nm-filter_paper (滤纸): 全量 (repeat1)
+- LIVE-DEAD_515nm-filterpaper_20260904 (滤纸): 全量 (repeat1)
 - 引擎: 经典 ImageJ 1.54 headless (自适应阈值 背景众数+40, Analyze Particles 3-500px)
 - 40X 视野面积: 46946.10 µm² (密度换算 cells/cm²)
 输出: scripts/output/recount_livedead_515/<组>/... + 汇总 docx 报告
@@ -19,9 +19,9 @@ from labtoolbox.livedead_cellcounter.cellcounter import LiveDeadCellCounter, Ima
 BASE = (r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - Ruinong Pan_"
         r"Antibacterial Surfaces\Live_Dead Bacteria Test")
 GROUPS = [
-    {"name": "515nm_coverslip", "root": os.path.join(BASE, "515nm"),
+    {"name": "515nm_coverslip", "root": os.path.join(BASE, "LIVE-DEAD_515nm-coverslip_20260826"),
      "skip": ("repeat2",), "area_um2": 46946.10},
-    {"name": "515nm_filter_paper", "root": os.path.join(BASE, "515nm-filter_paper"),
+    {"name": "515nm_filter_paper", "root": os.path.join(BASE, "LIVE-DEAD_515nm-filterpaper_20260904"),
      "skip": (), "area_um2": 46946.10},
 ]
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output",

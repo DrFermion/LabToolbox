@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-report_ss_control.py — ss-control 单绿染总菌计数 docx 报告 (ImageJ 引擎)
+report_ss_control.py — LIVE-DEAD_316L-control-SYTO9-total_20260909 单绿染总菌计数 docx 报告 (ImageJ 引擎)
 
 读取 imagej_counts/ss_control_raw.csv + summary CSV, 生成:
   imagej_counts/ss_control_report.docx
@@ -13,7 +13,7 @@ import pandas as pd
 from scipy import stats
 
 BASE = (r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - Ruinong Pan_"
-        r"Antibacterial Surfaces\Live_Dead Bacteria Test\ss-control")
+        r"Antibacterial Surfaces\Live_Dead Bacteria Test\LIVE-DEAD_316L-control-SYTO9-total_20260909")
 OUT = os.path.join(BASE, "imagej_counts")
 REPEATS = ("repeat 1", "repeat 2", "repeat 3")
 TIMES = ("3h", "5h")
@@ -57,7 +57,7 @@ p.add_run("Date: %s" % datetime.date.today().isoformat()).italic = True
 
 doc.add_heading("Sample & methods", level=1)
 doc.add_paragraph(
-    "Sample: stainless-steel control coupons (ss-control) from the LIVE/DEAD bacterial "
+    "Sample: stainless-steel control coupons (LIVE-DEAD_316L-control-SYTO9-total_20260909) from the LIVE/DEAD bacterial "
     "adhesion assay. Single green stain (SYTO9 only, no PI), i.e. all attached bacteria "
     "are stained - the counts below are TOTAL attached bacteria, not live/dead split.")
 doc.add_paragraph(

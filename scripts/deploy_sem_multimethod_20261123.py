@@ -66,7 +66,7 @@ C:\\Users\\PC\\miniconda3\\python.exe scripts\\sem_quality_multimethod_figs_2026
 C:\\Users\\PC\\miniconda3\\python.exe scripts\\build_sem_multimethod_map_appendix.py --out <out>
 C:\\Users\\PC\\miniconda3\\python.exe scripts\\build_sem_multimethod_report.py --out <out>
 ```
-Raw images: `SEM-EDX graphics/02_SEM_raw_images/{515nm,650nm}`.
+Raw images: `SEM-EDX graphics/02_SEM_raw_images/{SEM_515nm-LIPSS-nanopillar_20260622,SEM_650nm-LIPSS-nanopillars_20261026-20261120}`.
 """
 
 

@@ -24,7 +24,7 @@ from matplotlib.patches import Patch
 from scipy import stats
 
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
-      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/650nm-20261014')
+      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014')
 IC = os.environ.get('LIVEDEAD_650_OUT') or os.path.join(DS, 'imagej_counts')
 SIZE_LABEL = os.environ.get('LIVEDEAD_650_SIZE_LABEL', '3\u2013500')
 MIRROR = 'E:/LabToolbox/output/livedead_650nm_20261014'

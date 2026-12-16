@@ -381,7 +381,7 @@ def main():
     # ---------------------------------------------------------------- 6. provenance
     doc.add_heading('6. Provenance', level=1)
     add_bullets(doc, [
-        'Raw images: Live_Dead Bacteria Test/650nm-20261014/<species>/<batch>/<incubation>/ '
+        'Raw images: Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014/<species>/<batch>/<incubation>/ '
         '(240 images per batch).',
         'Counts: imagej_counts*/<species>/livedead_raw_counts.csv (one table per batch).',
         'Figures, summary CSVs, exclusion registry: E:\\LabToolbox\\output\\650_repeat3_%s\\figs.'

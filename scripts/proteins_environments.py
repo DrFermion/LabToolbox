@@ -47,7 +47,7 @@ T_ROOM = 298.15            # 25 °C (与既往交付对齐用)
 
 DG_CSV = r"E:\LabToolbox\output\xdlvo_515nm_20260912\xdlvo_515nm_dG.csv"
 DELIVERED = r"E:\LabToolbox\output\xdlvo_protein_20260912\protein_matrix_common.csv"
-SUSPECT_DAYS = {7, 8, 9, 10}   # 515-6 工作簿疑似公式填充值 (既往备注), 时间线图剔除
+SUSPECT_DAYS = {7, 8, 9, 10}   # ContactAngle_515nm-aging-series_20260730 工作簿 (原 515-6)疑似公式填充值 (既往备注), 时间线图剔除
 
 PROTEINS = {
     "Albumin (BSA A)":  dict(g=(40.60, 1.16, 20.03),  R=3.5, z=-13.0,

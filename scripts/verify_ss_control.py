@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""verify_ss_control.py — ss-control 计数结果独立校验
+"""verify_ss_control.py — LIVE-DEAD_316L-control-SYTO9-total_20260909 计数结果独立校验
 1) 打印完整 raw 表 (新 repeat 2/3)
 2) 对抽样图跑独立 OpenCV 自适应阈值计数 (ImageJ vs Python 交叉验证)
 3) QC PNG 像素校验: 蓝圈/蓝编号存在, 底色通道正确
@@ -9,7 +9,7 @@ import numpy as np, pandas as pd, cv2
 from PIL import Image
 
 BASE = (r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - Ruinong Pan_"
-        r"Antibacterial Surfaces\Live_Dead Bacteria Test\ss-control")
+        r"Antibacterial Surfaces\Live_Dead Bacteria Test\LIVE-DEAD_316L-control-SYTO9-total_20260909")
 OUT = os.path.join(BASE, "imagej_counts")
 
 df = pd.read_csv(os.path.join(OUT, "ss_control_raw.csv"), encoding="utf-8-sig")

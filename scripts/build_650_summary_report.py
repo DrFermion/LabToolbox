@@ -629,7 +629,7 @@ def main():
     # ---------------------------------------------------------------- 7. provenance
     doc.add_heading('7. Data and provenance', level=1)
     add_bullets(doc, [
-        'Raw images: Live_Dead Bacteria Test/650nm-20261014/<species>/<repeat>/<time>/ '
+        'Raw images: Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014/<species>/<repeat>/<time>/ '
         '(240 images per repeat, %d in total).' % (240 * len(labels)),
         'Counts: <repeat N counts dir>/<species>/livedead_raw_counts.csv, one directory per '
         'repeat (%s).' % ', '.join(lb.replace(' ', '') for lb in labels),

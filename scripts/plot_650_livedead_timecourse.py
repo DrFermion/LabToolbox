@@ -17,7 +17,7 @@ from scipy import stats
 from PIL import Image
 
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
-      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/650nm-20261014')
+      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014')
 OUT = os.environ.get('LIVEDEAD_650_OUT') or os.path.join(DS, 'imagej_counts')
 SIZE_LABEL = os.environ.get('LIVEDEAD_650_SIZE_LABEL', '3-500')
 AREA = 46946.10

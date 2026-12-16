@@ -8,7 +8,7 @@ import numpy as np, cv2
 from PIL import Image
 
 BASE = (r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - Ruinong Pan_"
-        r"Antibacterial Surfaces\Live_Dead Bacteria Test\ss-control")
+        r"Antibacterial Surfaces\Live_Dead Bacteria Test\LIVE-DEAD_316L-control-SYTO9-total_20260909")
 
 CASES = [("repeat 2", "5h", 2), ("repeat 2", "3h", 7), ("repeat 3", "5h", 8)]
 

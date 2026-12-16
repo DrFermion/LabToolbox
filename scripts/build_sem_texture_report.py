@@ -196,7 +196,7 @@ def fig_maps(picks=("1-1_e.bmp", "4-1_e.bmp", "1-2_e.bmp", "8-2_e.bmp")):
     fig, axes = plt.subplots(2, 4, figsize=(11.0, 5.0))
     for j, fname in enumerate(picks):
         sub = "LIPSS_regions" if fname.endswith("-1_e.bmp") else "nanopillar_regions"
-        path = os.path.join(IMG_ROOT, "515nm", sub, fname)
+        path = os.path.join(IMG_ROOT, "SEM_515nm-LIPSS-nanopillar_20260622", sub, fname)
         raw = _crop_scalebar(_load_gray(path))
         r = analyse_image(path)
         canvas = np.full(raw.shape, 2.0)
@@ -421,7 +421,7 @@ r = sub.add_run("Quality criteria, calculation route and measured batch consiste
 r.font.size = Pt(11); r.font.color.rgb = GREY; r.italic = True
 meta = doc.add_paragraph()
 rich(meta, f"LabToolbox module `semtexture` · analysis date {DATE_EN} · "
-           f"data: SEM-EDX graphics / 02_SEM_raw_images / 515nm · "
+           f"data: SEM-EDX graphics / 02_SEM_raw_images / SEM_515nm-LIPSS-nanopillar_20260622 · "
            f"{len(met)} images · 6 coupons per structure type", size=Pt(8.5), color=GREY)
 doc.add_paragraph()
 
@@ -466,7 +466,7 @@ para(doc,
 head(doc, "2  Data and calibration", 1)
 para(doc,
      "Twelve images from six coupons are the primary set: `01_reports_and_metadata`-level information is "
-     "in the folder README, and the raw images live in `02_SEM_raw_images/515nm/LIPSS_regions` and "
+     "in the folder README, and the raw images live in `02_SEM_raw_images/SEM_515nm-LIPSS-nanopillar_20260622/LIPSS_regions` and "
      "`.../nanopillar_regions`. One 12 k reference pair (sample 515-8, LIPSS and nanopillar positions, "
      "1 µm = 128 px) is used only to check the pixel calibration and the resolution limit of the period.")
 para(doc,
@@ -719,11 +719,11 @@ para(doc,
      f"the pass/fail line. What does survive the change of window size is the contrast between the two "
      f"positions — the LIPSS area is uniform, the nanopillar area is not.")
 para(doc,
-     "**A group that must fail.** The folder `515-8_and_polished_surface` collects LIPSS, nanopillar and "
+     "**A group that must fail.** The folder `SEM_515-8-and-polished_20260804` collects LIPSS, nanopillar and "
      "polished images at two magnifications. Run through the same criteria it fails every check "
-     f"(CV {g('515-8_and_polished_surface').period_cv_pct:.1f} %, θ SD "
-     f"{g('515-8_and_polished_surface').theta_sd_deg:.1f}°, ordered "
-     f"{g('515-8_and_polished_surface').ordered_mean_pct:.0f} %). That is the intended behaviour: a "
+     f"(CV {g('SEM_515-8-and-polished_20260804').period_cv_pct:.1f} %, θ SD "
+     f"{g('SEM_515-8-and-polished_20260804').theta_sd_deg:.1f}°, ordered "
+     f"{g('SEM_515-8-and-polished_20260804').ordered_mean_pct:.0f} %). That is the intended behaviour: a "
      "consistency test applied to a deliberately heterogeneous set must report it as inconsistent. It is "
      "also the reason the tool groups by folder — never mix treatment types in one group.")
 
@@ -809,8 +809,8 @@ caption(doc, "Table A1 — All analysed images, including the 12 k reference pai
 
 head(doc, "Appendix B  Data provenance", 1)
 for s in [
-    "Raw images: `SEM-EDX graphics/02_SEM_raw_images/515nm/{LIPSS_regions,nanopillar_regions}` (6 coupons each, 3 k).",
-    "12 k reference pair: `SEM-EDX graphics/02_SEM_raw_images/515-8_and_polished_surface/LIPSS-515-8-12k*.tif`.",
+    "Raw images: `SEM-EDX graphics/02_SEM_raw_images/SEM_515nm-LIPSS-nanopillar_20260622/{LIPSS_regions,nanopillar_regions}` (6 coupons each, 3 k).",
+    "12 k reference pair: `SEM-EDX graphics/02_SEM_raw_images/SEM_515-8-and-polished_20260804/LIPSS-515-8-12k*.tif`.",
     "Earlier period values in Fig. 1: `Thesis_Appendices_20260917/C - SEM-EDX and LIPSS/C1/LIPSS_period_angles_reconciled.csv` "
     "(v4 spot-based and v5 ring-based columns).",
     "AFM reference 384.6 nm: `AFM_surface_analysis_20260915_ZSR` (ZSensor Retrace, median of the consistent scans).",

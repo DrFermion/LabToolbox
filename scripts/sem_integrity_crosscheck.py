@@ -40,10 +40,10 @@ from labtoolbox.semtexture import analyse_image, _crop_scalebar  # noqa: E402
 
 SEM_DIR = (r"F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - "
            r"Ruinong Pan_Antibacterial Surfaces/SEM-EDX graphics/02_SEM_raw_images/"
-           r"515nm/LIPSS_regions")
+           r"SEM_515nm-LIPSS-nanopillar_20260622/LIPSS_regions")
 MAG_DIR = (r"F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - "
            r"Ruinong Pan_Antibacterial Surfaces/SEM-EDX graphics/02_SEM_raw_images/"
-           r"515-8_and_polished_surface")
+           r"SEM_515-8-and-polished_20260804")
 OUTDIR = os.path.join(ROOT, "output", "sem_integrity_crosscheck_20261111")
 
 PX_NM = 31.25            # 3 k JEOL JSM images, 1 um scale bar = 32 px

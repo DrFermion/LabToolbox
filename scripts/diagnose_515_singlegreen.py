@@ -19,7 +19,7 @@ import tifffile
 from scipy import ndimage
 
 BASE = (r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - Ruinong Pan_"
-        r"Antibacterial Surfaces\Live_Dead Bacteria Test\515-singlegreen")
+        r"Antibacterial Surfaces\Live_Dead Bacteria Test\LIVE-DEAD_515nm-SYTO9-single-green_20260923")
 OUT = os.path.join(BASE, "imagej_counts")
 RAW = os.path.join(OUT, "singlegreen_raw.csv")
 FNAME_RE = re.compile(r"^([c12])-(\d+)\.tif$", re.IGNORECASE)

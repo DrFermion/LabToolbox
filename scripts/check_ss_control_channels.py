@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""quick channel/QC check for ss-control tifs"""
+"""quick channel/QC check for LIVE-DEAD_316L-control-SYTO9-total_20260909 tifs"""
 import os, re, glob
 import numpy as np, tifffile
 
 BASE = (r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - Ruinong Pan_"
-        r"Antibacterial Surfaces\Live_Dead Bacteria Test\ss-control")
+        r"Antibacterial Surfaces\Live_Dead Bacteria Test\LIVE-DEAD_316L-control-SYTO9-total_20260909")
 
 for rep in ["repeat 1", "repeat 2", "repeat 3"]:
     for tp in ["3h", "5h"]:

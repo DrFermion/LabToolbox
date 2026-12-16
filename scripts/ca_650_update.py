@@ -27,7 +27,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 BASE = (r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - "
-        r"Ruinong Pan_Antibacterial Surfaces\Contact Angle and Surface energy\650")
+        r"Ruinong Pan_Antibacterial Surfaces\Contact Angle and Surface energy\ContactAngle_650nm-aging-series_20260910")
 XLSX = os.path.join(BASE, "650nm.xlsx")
 
 GROUPS = ["area1", "area1-R90", "area2", "control"]

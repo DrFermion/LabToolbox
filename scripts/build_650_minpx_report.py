@@ -4,7 +4,7 @@
 输入 (均在 imagej_counts_no_minpx/): compare_3-500_vs_min0.csv, survival_anova_old_vs_new.csv,
       minpx_sensitivity.csv, sub3px_particles_per_field.csv, 三张 PNG
 输出: <scratch>/650nm_LIVE-DEAD_repeat1_no-min-pixel_20261018.pdf
-      -> 共享夹 650nm-20261014/ 、个人夹 650nm_LIVE-DEAD_no_minpixel_20261018/ 、E: 镜像
+      -> 共享夹 LIVE-DEAD_650nm-batchA_20261014/ 、个人夹 650nm_LIVE-DEAD_no_minpixel_20261018/ 、E: 镜像
 
 用法: C:/Users/PC/miniconda3/python.exe scripts/build_650_minpx_report.py
 """
@@ -17,7 +17,7 @@ from docx.shared import Pt, Cm
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
-      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/650nm-20261014')
+      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014')
 OUT = os.path.join(DS, 'imagej_counts_no_minpx')
 PERSONAL = ('F:/OneDrive - University of Dundee/Ruinong_Pan_Personal/'
             '650nm_LIVE-DEAD_no_minpixel_20261018')
@@ -73,7 +73,7 @@ st.font.size = Pt(10)
 
 doc.add_heading('650 nm textured stainless steel — LIVE/DEAD recounts without a minimum '
                 'particle-size limit (repeat 1)', level=0)
-p = doc.add_paragraph('Prepared 18 October 2026  ·  Dataset: Live_Dead Bacteria Test/650nm-20261014  ·  '
+p = doc.add_paragraph('Prepared 18 October 2026  ·  Dataset: Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014  ·  '
                       'E. coli and S. aureus  ·  3 / 5 / 7 / 24 h  ·  n = 5 fields per condition  ·  '
                       're-analysis of the 15 October 2026 summary')
 p.alignment = WD_ALIGN_PARAGRAPH.LEFT

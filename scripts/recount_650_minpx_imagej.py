@@ -36,7 +36,7 @@ import numpy as np
 import pandas as pd
 
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
-      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/650nm-20261014')
+      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014')
 OUT = os.path.join(DS, 'imagej_counts_no_minpx')
 MIRROR = 'E:/LabToolbox/output/650_minpx_20261018'
 BACKUP = os.path.join(MIRROR, 'backup')

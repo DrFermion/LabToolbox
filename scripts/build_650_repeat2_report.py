@@ -11,7 +11,7 @@ Usage
   python build_650_repeat2_report.py --template \
       --figdir E:/LabToolbox/output/650_repeat2_template_20261021
   python build_650_repeat2_report.py --figdir <out> \
-      --out "F:/.../650nm-20261014/650nm_LIVE-DEAD_repeat2_summary_<date>.pdf"
+      --out "F:/.../LIVE-DEAD_650nm-batchA_20261014/650nm_LIVE-DEAD_repeat2_summary_<date>.pdf"
 """
 from __future__ import annotations
 
@@ -239,7 +239,7 @@ def main():
 
     doc.add_heading('650 nm textured stainless steel - bacterial LIVE/DEAD, repeat 2 '
                     '(combined with repeat 1)', level=0)
-    doc.add_paragraph('Report date %s  ·  dataset Live_Dead Bacteria Test/650nm-20261014  ·  '
+    doc.add_paragraph('Report date %s  ·  dataset Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014  ·  '
                       'E. coli and S. aureus  ·  timepoints 3 / 5 / 7 / 24 h  ·  '
                       'ImageJ counting, size 3-500 px' % date)
     if a.template:
@@ -342,7 +342,7 @@ def main():
 
     doc.add_heading('6. Data and provenance', level=1)
     add_bullets(doc, [
-        'Raw images: Live_Dead Bacteria Test/650nm-20261014/<species>/repeat 2/<time>/ '
+        'Raw images: Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014/<species>/repeat 2/<time>/ '
         '(repeat 1 is already archived in the same dataset folder).',
         'Counts: imagej_counts_repeat2/<species>/livedead_raw_counts.csv (same schema as repeat 1).',
         'Figures / summaries: E:\\LabToolbox\\scripts\\plot_650_repeat2.py; this report: '

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """515nm AFM: 按新模板出图 (LIPSS 一条横跨条纹的检测线 / Nanopillar 横纵两条).
 
-- 数据: F:\\...\\AFM Steel Samples\\515 samples\\(260825_SZ|260827_SZ|260901_SZ)\\
+- 数据: F:\\...\\AFM Steel Samples\\515 samples\\(AFM_515nm-maps_20260825|AFM_515nm-maps_20260827|AFM_515nm-maps_20260901)\\
 - 口径: Gwyddion 内核 (level 平面扣除 + ISO 25178 统计), 3D 图 z 与 XY 等比 (期刊口径)
 - 参考线: LIPSS → 一条, 方向由 2D FFT 定 (横跨条纹); Nanopillar / VirginSS → 横 + 纵两条
 - 输出: <数据目录>\\AFM_surface_analysis_20260912\\{VirginSS,LIPSS,Nanopillar}\\ + 合并 CSV + README
@@ -21,10 +21,10 @@ OUT = os.path.join(BASE, "AFM_surface_analysis_20260912")
 MIRROR = r"E:\LabToolbox\output\afm_515_newtemplate"
 
 GROUPS = [
-    ("VirginSS", "260825_SZ", "*.ibw", "hv"),
-    ("LIPSS", "260827_SZ", "*.ibw", "cross"),
-    ("LIPSS", "260901_SZ", "*LIPSS*.ibw", "cross"),
-    ("Nanopillar", "260901_SZ", "*NP*.ibw", "hv"),
+    ("VirginSS", "AFM_515nm-maps_20260825", "*.ibw", "hv"),
+    ("LIPSS", "AFM_515nm-maps_20260827", "*.ibw", "cross"),
+    ("LIPSS", "AFM_515nm-maps_20260901", "*LIPSS*.ibw", "cross"),
+    ("Nanopillar", "AFM_515nm-maps_20260901", "*NP*.ibw", "hv"),
 ]
 
 

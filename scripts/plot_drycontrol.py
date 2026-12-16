@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""plot_drycontrol.py — 2026-12-14-drycontrol (316L 对照, repeat 1): 活/死密度 + 死亡率图
+"""plot_drycontrol.py — LIVE-DEAD_316L-control-wet-vs-air-dried_20261216 (316L 对照, repeat 1): 活/死密度 + 死亡率图
 
 输入: <dataset>/imagej_counts/livedead_raw_counts.csv
 输出: <dataset>/figures/drycontrol_wet_vs_dry.png (+ 镜像 E:/LabToolbox/output/drycontrol_20261216/)
@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
-      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/2026-12-14-drycontrol')
+      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_316L-control-wet-vs-air-dried_20261216')
 RAW = os.path.join(DS, 'imagej_counts', 'livedead_raw_counts.csv')
 FIGDIR = os.path.join(DS, 'figures')
 MIRROR = 'E:/LabToolbox/output/drycontrol_20261216'
@@ -102,7 +102,7 @@ def main():
                fontsize=8, loc='upper right', frameon=False)
 
     fig.text(0.5, 0.015,
-             '316L polished control, 2026-12-14-drycontrol repeat 1 · ImageJ 1.54, '
+             '316L polished control, LIVE-DEAD_316L-control-wet-vs-air-dried_20261216 repeat 1 · ImageJ 1.54, '
              'threshold = background mode + 40, particles 15–500 px, ×40 field 46 946 µm²\n'
              'error bars = SD across fields · one coupon per condition, n = fields '
              '(sub-samples of one coupon)',

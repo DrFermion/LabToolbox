@@ -6,7 +6,7 @@ import shutil
 import openpyxl
 
 BASE = (r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - "
-        r"Ruinong Pan_Antibacterial Surfaces\Contact Angle and Surface energy\650")
+        r"Ruinong Pan_Antibacterial Surfaces\Contact Angle and Surface energy\ContactAngle_650nm-aging-series_20260910")
 MIRROR = r"E:\LabToolbox\output\ca_650_20260912"
 
 wb = openpyxl.load_workbook(os.path.join(BASE, "650nm.xlsx"))          # formulas/styles

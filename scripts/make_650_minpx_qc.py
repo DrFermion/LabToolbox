@@ -29,7 +29,7 @@ from matplotlib.patches import Patch
 import cv2
 
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
-      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/650nm-20261014')
+      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014')
 OUT = os.path.join(DS, 'imagej_counts_no_minpx')
 CACHE = 'E:/LabToolbox/output/650_minpx_20261018/counts_cache.json'
 IJ = 'E:/ImageJ/ImageJ'

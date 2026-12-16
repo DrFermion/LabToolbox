@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """build_650_livedead_report.py — 650 nm LIVE/DEAD repeat-1 汇总 PDF 报告。
 
-数据源: <共享夹>/.../650nm-20261014/imagej_counts/ 的汇总 CSV + 图
+数据源: <共享夹>/.../LIVE-DEAD_650nm-batchA_20261014/imagej_counts/ 的汇总 CSV + 图
 流程  : 读数 -> python-docx 生成报告 -> Word COM 导出 PDF -> 分发(共享夹/个人夹/镜像)
 用法  : C:/Users/PC/miniconda3/python.exe build_650_livedead_report.py
 """
@@ -15,7 +15,7 @@ from docx.shared import Pt, Cm
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
-      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/650nm-20261014')
+      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014')
 IC = os.path.join(DS, 'imagej_counts')
 PERSONAL = ('F:/OneDrive - University of Dundee/Ruinong_Pan_Personal/'
             '650nm_LIVE-DEAD_repeat1_20261015')
@@ -87,7 +87,7 @@ st.font.name = 'Arial'
 st.font.size = Pt(10)
 
 h = doc.add_heading('650 nm textured stainless steel - bacterial LIVE/DEAD summary (repeat 1)', level=0)
-p = doc.add_paragraph('Prepared 15 October 2026  ·  Dataset: Live_Dead Bacteria Test/650nm-20261014  ·  '
+p = doc.add_paragraph('Prepared 15 October 2026  ·  Dataset: Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014  ·  '
                       'E. coli and S. aureus  ·  timepoints 3 / 5 / 7 / 24 h  ·  n = 5 fields per condition')
 p.alignment = WD_ALIGN_PARAGRAPH.LEFT
 pr = doc.add_paragraph('Revision 18 October 2026: anti-adhesion figure for live and total cells added '

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""recount_drycontrol_imagej.py — 2026-12-14-drycontrol (316L 对照, repeat 1) LIVE/DEAD 计数
+"""recount_drycontrol_imagej.py — LIVE-DEAD_316L-control-wet-vs-air-dried_20261216 (316L 对照, repeat 1) LIVE/DEAD 计数
 
-数据集: 共享夹 Live_Dead Bacteria Test/2026-12-14-drycontrol/repeat 1
+数据集: 共享夹 Live_Dead Bacteria Test/LIVE-DEAD_316L-control-wet-vs-air-dried_20261216/repeat 1
         58 张 tif (等型号: <cond>-<g|r><n>.tif), 湿法 vs 完全风干 (dry) 两条流程,
         仅 316L 抛光不锈钢对照样品。文件名里的时间 = 接触时间 (h): 3 / 3.5 / 5 / 7,
         后缀 dry = 完全风干流程; 5 组有一张红通道漏写成 "5h-r1.tif" (按 5h 第 1 视野配对)。
@@ -29,7 +29,7 @@ import numpy as np
 import pandas as pd
 
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
-      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/2026-12-14-drycontrol')
+      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_316L-control-wet-vs-air-dried_20261216')
 OUT = os.path.join(DS, 'imagej_counts')
 MIRROR = 'E:/LabToolbox/output/drycontrol_20261216'
 IJ = 'E:/ImageJ/ImageJ'

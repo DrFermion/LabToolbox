@@ -65,7 +65,7 @@ def main():
                         f"{num(r,'Sdr_pct'):.2f}", note])
 
     # --- VirginSS-4: 重新出 3D 图, 标题带 [excluded] ---
-    f4 = os.path.join(BASE, "260825_SZ", "VirginSS-4_512 points.ibw")
+    f4 = os.path.join(BASE, "AFM_515nm-maps_20260825", "VirginSS-4_512 points.ibw")
     if os.path.exists(f4):
         z, px, py = load_heightmap(f4, channel="zsr")
         z = despike_z(plane_subtract(z))[0]

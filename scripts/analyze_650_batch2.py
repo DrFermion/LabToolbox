@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""analyze_650_batch2.py — 650 nm LIVE/DEAD, batch B (dataset 650nm-20261111).
+"""analyze_650_batch2.py — 650 nm LIVE/DEAD, batch B (dataset LIVE-DEAD_650nm-batchB_20261111).
 
 Treatment of the data
 ---------------------
 * Batch B is analysed on its own two repeats (repeat 1, repeat 2); the previous
-  dataset (650nm-20261014, repeats 1-4) is kept as batch A and only used for a
+  dataset (LIVE-DEAD_650nm-batchA_20261014, repeats 1-4) is kept as batch A and only used for a
   cross-batch comparability section.
 * Area codes: c = control, 1 = LIPSS, 2 = nanopillar.  Area code 3 exists only in
   S. aureus / repeat 2 / 24 h and is **another nanopillar coupon**: it is kept out
@@ -35,9 +35,9 @@ import pandas as pd
 from scipy import stats
 
 DS_B = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
-        'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/650nm-20261111')
+        'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchB_20261111')
 DS_A = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
-        'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/650nm-20261014')
+        'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014')
 OUT = 'E:/LabToolbox/output/650_batch2_20261112_min15'
 FIG = os.path.join(OUT, 'figures')
 AREA_UM2 = 46946.10
@@ -169,7 +169,7 @@ def coupon3(df):
 
 
 def batch_compare(aa):
-    """Batch A (650nm-20261014, 4 repeats, its own exclusion registry) vs batch B.
+    """Batch A (LIVE-DEAD_650nm-batchA_20261014, 4 repeats, its own exclusion registry) vs batch B.
 
     Batch A numbers are taken from the delivered per-repeat AA table and combined
     summary so that this comparison uses exactly the values that were reported

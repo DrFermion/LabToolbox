@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 BASE = (r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - Ruinong Pan_"
-        r"Antibacterial Surfaces\Live_Dead Bacteria Test\515-singlegreen")
+        r"Antibacterial Surfaces\Live_Dead Bacteria Test\LIVE-DEAD_515nm-SYTO9-single-green_20260923")
 OUT = os.path.join(BASE, "imagej_counts")
 
 raw = pd.read_csv(os.path.join(OUT, "singlegreen_raw.csv"), encoding="utf-8-sig")
@@ -61,7 +61,7 @@ doc.add_paragraph(
 
 doc.add_heading("Exclusion policy (this dataset)", level=1)
 doc.add_paragraph(
-    "Two-tier policy, since the ss-control-style forced MAD trimming proved unsuitable here: "
+    "Two-tier policy, since the LIVE-DEAD_316L-control-SYTO9-total_20260909-style forced MAD trimming proved unsuitable here: "
     "(1) EXCLUDED — only images where the background mode is saturated (mode >= 250) so that the "
     "mode+40 threshold is invalid (count 0 is a false zero). %s; "
     "(2) FLAGGED, NOT EXCLUDED — fields deviating strongly from their group median "

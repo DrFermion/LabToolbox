@@ -14,7 +14,7 @@ from matplotlib.ticker import StrMethodFormatter
 from scipy import stats
 
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
-      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/650nm-20261014')
+      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014')
 OUT = os.path.join(DS, 'imagej_counts')
 AREA = 46946.10
 K = 1e8 / AREA  # counts per field -> cells/cm2

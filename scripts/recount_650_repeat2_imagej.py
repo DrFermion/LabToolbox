@@ -33,7 +33,7 @@ import numpy as np
 import pandas as pd
 
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
-      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/650nm-20261014')
+      'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014')
 OUT = os.path.join(DS, 'imagej_counts_repeat2')
 MIRROR = 'E:/LabToolbox/output/650_repeat2_20261022'
 IJ = 'E:/ImageJ/ImageJ'
@@ -112,7 +112,7 @@ def main():
     ap.add_argument('--only', default='', help='e.g. S.aureus/5h to debug a single folder')
     ap.add_argument('--minpx', type=int, default=3, help='min particle size in px (default 3)')
     ap.add_argument('--repeats', default='repeat 2', help='comma separated, e.g. "repeat 1,repeat 2"')
-    ap.add_argument('--dataset', default='', help='dataset root (default: the 650nm-20261014 folder)')
+    ap.add_argument('--dataset', default='', help='dataset root (default: the LIVE-DEAD_650nm-batchA_20261014 folder)')
     ap.add_argument('--outdir', default='', help='count table output dir (default imagej_counts_repeat2)')
     ap.add_argument('--mirror', default='', help='working mirror dir (default output/650_repeat2_20261022)')
     a = ap.parse_args()

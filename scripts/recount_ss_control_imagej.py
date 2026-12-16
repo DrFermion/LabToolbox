@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-recount_ss_control_imagej.py — ss-control 单绿染总菌计数 (ImageJ 引擎) + MAD 离群值筛选 + QC 排查图
+recount_ss_control_imagej.py — LIVE-DEAD_316L-control-SYTO9-total_20260909 单绿染总菌计数 (ImageJ 引擎) + MAD 离群值筛选 + QC 排查图
 
 背景 (2026-09-10 首版, 2026-09-11 扩展到多 repeat):
-LIVE/DEAD 实验的 ss-control (不锈钢对照, SS control)。
+LIVE/DEAD 实验的 LIVE-DEAD_316L-control-SYTO9-total_20260909 (不锈钢对照, SS control)。
 此实验只使用单绿色染剂 (SYTO9 单染, 无 PI), 染色所有细菌 → 统计总菌数 (不分死活)。
 文件名是纯数字 {n}.tif (无 -g/-r 通道后缀), 信号在绿色通道 (R/B 通道几乎无信号,
 但 Rmax=255 为噪点像素, 会骗过宏的"命名通道"判断)。
@@ -18,7 +18,7 @@ QC 排查图: 宏参数第 3 行 = qcDir → 每张被计数图存 <stem>_qc.png
 离群值筛选: 每个 repeat × 时间点组内, |x - median| > k × MAD 的视野标记为离群值踢出
 (MAD = median absolute deviation, 稳健; k 默认 5)。
 
-输出: ss-control/imagej_counts/
+输出: LIVE-DEAD_316L-control-SYTO9-total_20260909/imagej_counts/
   ss_control_raw.csv            逐视野计数 (repeat/time/num/count/曝光/outlier/mad_mult)
   ss_control_summary.csv        按时间点汇总 (3 个 repeat 合并, 剔除离群值后)
   ss_control_summary_by_repeat.csv  按 repeat × 时间点汇总
@@ -37,7 +37,7 @@ import pandas as pd
 import tifffile
 
 BASE = (r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - Ruinong Pan_"
-        r"Antibacterial Surfaces\Live_Dead Bacteria Test\ss-control")
+        r"Antibacterial Surfaces\Live_Dead Bacteria Test\LIVE-DEAD_316L-control-SYTO9-total_20260909")
 AREA_UM2 = 46946.10
 OUT = os.path.join(BASE, "imagej_counts")
 QC_ROOT = os.path.join(OUT, "qc")
