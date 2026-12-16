@@ -13,7 +13,7 @@ Usage
 -----
     python scripts/build_sem_650_lipss_series.py \\
         --crosscheck E:/LabToolbox/output/sem_integrity_crosscheck_650nmLIPSS_20261120 \\
-        --root "<...>/02_SEM_raw_images/650nm/LIPSS" --outdir "<...>/01_reports_and_metadata/..."
+        --root "<...>/02_SEM_raw_images/SEM_650nm-LIPSS-nanopillars_20261026-20261120/LIPSS" --outdir "<...>/01_reports_and_metadata/..."
 """
 import os
 import re
