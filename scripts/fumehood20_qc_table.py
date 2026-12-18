@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import argparse
 import os
 import re
 
@@ -20,7 +21,6 @@ DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文�
 REP = os.path.join(DS, 'repeat 1')
 OUT = os.path.join(DS, 'imagej_counts')
 MIRROR = 'E:/LabToolbox/output/fumehood20_20261218'
-RAW = os.path.join(OUT, 'livedead_raw_counts.csv')
 
 
 def exposure_of(tif):
@@ -35,7 +35,12 @@ def exposure_of(tif):
 
 
 def main():
-    raw = pd.read_csv(RAW)
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--ic-dir', default=OUT)
+    ap.add_argument('--mirror', default=MIRROR)
+    a = ap.parse_args()
+    out, mirror = a.ic_dir, a.mirror
+    raw = pd.read_csv(os.path.join(out, 'livedead_raw_counts.csv'))
     rows = []
     for _, r in raw.iterrows():
         for ch, col in (('g', 'g_image'), ('r', 'r_image')):
@@ -58,9 +63,9 @@ def main():
                              n_big=nbig, big_px_frac=bigpx / c.size,
                              n_counted=int(r.live if ch == 'g' else r.dead)))
     qc = pd.DataFrame(rows)
-    qc.to_csv(os.path.join(OUT, 'acquisition_qc.csv'), index=False, encoding='utf-8-sig')
-    os.makedirs(MIRROR, exist_ok=True)
-    qc.to_csv(os.path.join(MIRROR, 'acquisition_qc.csv'), index=False, encoding='utf-8-sig')
+    qc.to_csv(os.path.join(out, 'acquisition_qc.csv'), index=False, encoding='utf-8-sig')
+    os.makedirs(mirror, exist_ok=True)
+    qc.to_csv(os.path.join(mirror, 'acquisition_qc.csv'), index=False, encoding='utf-8-sig')
     pd.set_option('display.width', 250)
     print(qc.to_string(index=False))
     for (t, ch), g in qc.groupby(['time', 'channel']):

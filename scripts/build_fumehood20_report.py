@@ -1,15 +1,17 @@
 # -*- coding: utf-8 -*-
 """build_fumehood20_report.py — LIVE-DEAD_316L-control-fumehood-20min_20261218 (316L 对照, repeat 1) 报告 (md -> docx -> pdf)
 
-读取 imagej_counts/livedead_raw_counts.csv + acquisition_qc.csv, 生成:
-  <dataset>/fumehood20_report_20261218.md / .docx / .pdf
-  <dataset>/fumehood20_condition_summary.csv
+读取 imagej_counts*/livedead_raw_counts.csv + acquisition_qc.csv, 生成:
+  <dataset>/fumehood20_report_20261218{sfx}.md / .docx / .pdf
+  <dataset>/fumehood20_condition_summary{sfx}.csv
+  <dataset>/fumehood20_timepair_comparison{sfx}.csv
   Ruinong_Pan_Personal/LIVE-DEAD_fumehood20_repeat1_20261218/ (docx/pdf/图/csv/README)
-  E:/LabToolbox/output/fumehood20_20261218/ (镜像)
-用法: env -u PYTHONPATH "C:/Users/PC/miniconda3/python.exe" scripts/build_fumehood20_report.py
+  mirror (E:/LabToolbox/output/fumehood20_20261218{_minN}/)
+用法: env -u PYTHONPATH "C:/Users/PC/miniconda3/python.exe" scripts/build_fumehood20_report.py [--minpx 3 --suffix _min3]
 """
 from __future__ import annotations
 
+import argparse
 import os
 import shutil
 import sys
@@ -39,8 +41,18 @@ def fmt_ms(m, s, nd=1):
 
 
 def main():
-    df = pd.read_csv(os.path.join(OUT, 'livedead_raw_counts.csv'))
-    qc = pd.read_csv(os.path.join(OUT, 'acquisition_qc.csv'))
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--ic-dir', default=OUT)
+    ap.add_argument('--suffix', default='')
+    ap.add_argument('--mirror', default=MIRROR)
+    ap.add_argument('--personal', default=PERSONAL)
+    ap.add_argument('--minpx', type=int, default=15)
+    a = ap.parse_args()
+    ic_dir, sfx, mirror, personal, minpx = a.ic_dir, a.suffix, a.mirror, a.personal, a.minpx
+    minpx_txt = f'{minpx}–500 px'
+
+    df = pd.read_csv(os.path.join(ic_dir, 'livedead_raw_counts.csv'))
+    qc = pd.read_csv(os.path.join(ic_dir, 'acquisition_qc.csv'))
 
     # ---------------- derived tables
     rows = []
@@ -62,25 +74,24 @@ def main():
             total_min=int(g.total.min()), total_max=int(g.total.max()),
             mort_min=g.dead_fraction.min() * 100, mort_max=g.dead_fraction.max() * 100))
     cond = pd.DataFrame(rows)
-    cond.to_csv(os.path.join(DS, 'fumehood20_condition_summary.csv'), index=False,
+    cond.to_csv(os.path.join(DS, f'fumehood20_condition_summary{sfx}.csv'), index=False,
                 encoding='utf-8-sig')
 
-    # pairwise descriptive comparisons (field level)
     pr = []
-    for a, b in (('3h', '5h'), ('5h', '7h'), ('3h', '7h')):
-        A, B = df[df.time == a], df[df.time == b]
+    for x, y in (('3h', '5h'), ('5h', '7h'), ('3h', '7h')):
+        A, B = df[df.time == x], df[df.time == y]
         pt = stats.ttest_ind(B.total, A.total, equal_var=False)
         pd_ = stats.ttest_ind(B.dead_fraction, A.dead_fraction, equal_var=False)
-        ca = cond[cond.time == a].iloc[0]
-        cb = cond[cond.time == b].iloc[0]
-        pr.append(dict(pair=f'{LAB[a]} vs {LAB[b]}', fields_a=len(A), fields_b=len(B),
+        ca = cond[cond.time == x].iloc[0]
+        cb = cond[cond.time == y].iloc[0]
+        pr.append(dict(pair=f'{LAB[x]} vs {LAB[y]}', fields_a=len(A), fields_b=len(B),
                        dens_a=ca.total_density, dens_sd_a=ca.total_density_sd,
                        dens_b=cb.total_density, dens_sd_b=cb.total_density_sd,
                        p_total=float(pt.pvalue),
                        mort_a=ca.pooled_mortality, mort_b=cb.pooled_mortality,
                        p_mort=float(pd_.pvalue)))
     pair = pd.DataFrame(pr)
-    pair.to_csv(os.path.join(DS, 'fumehood20_timepair_comparison.csv'), index=False,
+    pair.to_csv(os.path.join(DS, f'fumehood20_timepair_comparison{sfx}.csv'), index=False,
                 encoding='utf-8-sig')
 
     # ---------------- QC helpers
@@ -104,6 +115,14 @@ def main():
 
     c3, c5, c7 = [cond[cond.time == t].iloc[0] for t in ORDER]
     p = {r.pair: r for _, r in pair.iterrows()}
+    n_min = int(df[['live', 'dead']].min().min())
+
+    # 5 h spread: the field with the highest and lowest dead fraction
+    g5 = df[df.time == '5h']
+    f_hi = g5.loc[g5.dead_fraction.idxmax()]
+    f_lo = g5.loc[g5.dead_fraction.idxmin()]
+    spread_3 = abs(c3.field_mort_mean - c3.pooled_mortality)
+    spread_7 = abs(c7.field_mort_mean - c7.pooled_mortality)
 
     # ---------------- markdown
     L = []
@@ -140,8 +159,8 @@ def main():
     A('| Term | Unit | Definition | How it is obtained |')
     A('|---|---|---|---|')
     A('| Field | — | One ×40 microscope field of view | One green + one red image with the same field number |')
-    A('| Live / field | objects | SYTO 9-positive objects in the green-channel image of a field | ImageJ particle count, 15–500 px |')
-    A('| Dead / field | objects | PI-positive objects in the red-channel image of a field | ImageJ particle count, 15–500 px |')
+    A('| Live / field | objects | SYTO 9-positive objects in the green-channel image of a field | ImageJ particle count, ' + minpx_txt + ' |')
+    A('| Dead / field | objects | PI-positive objects in the red-channel image of a field | ImageJ particle count, ' + minpx_txt + ' |')
     A('| Total / field | objects | Live + dead in the same field | Sum of the two counts |')
     A('| Density | cells cm⁻² | Objects per unit area | Count per field × 1 × 10⁸ / 46 946.10 µm² |')
     A('| Mortality, pooled | % | Dead share of all counted objects at a time point | Sum(dead) / Sum(total) × 100 over the fields |')
@@ -175,7 +194,8 @@ def main():
       'brightest channel when the named channel is dark was not triggered by any image.')
     A('* **Threshold:** background = histogram mode of the counting channel (0 in every image of this '
       'set), threshold = mode + 40 grey levels; `Convert to Mask`.')
-    A('* **Particles:** `Analyze Particles`, size **15–500 px**, no shape filter.')
+    A(f'* **Particles:** `Analyze Particles`, size **{minpx_txt}**, circularity **0.00–1.00** '
+      '(no shape restriction), no other shape filter.')
     A('* **Field area:** 46 946.10 µm² at ×40; density = count / field × 1 × 10⁸ / 46 946.10 cells cm⁻².')
     A('* **Mortality** = dead / (live + dead) × 100; **viability** = live / (live + dead) × 100. '
       'Both a pooled value (object counts summed over the fields of a time point) and the mean of the '
@@ -183,9 +203,9 @@ def main():
     A('* **Replication:** one coupon per time point. The fields are sub-samples of the same coupon and '
       'are not independent replicates. The p-values quoted in §6 are field-level Welch t-tests and '
       'describe the field-to-field spread; they are not a test at coupon level.')
-    A('* **Independent recount check:** the same threshold (mode + 40) and the same 15–500 px size '
-      'window applied with 8-connected component labelling in OpenCV reproduce the ImageJ count for '
-      'all 32 images exactly.')
+    A('* **Independent recount check:** the same threshold (mode + 40) and the same ' + minpx_txt +
+      ' size window applied with 8-connected component labelling in OpenCV reproduce the ImageJ count '
+      'for all 32 images exactly.')
     A('')
     A('---')
     A('')
@@ -214,20 +234,20 @@ def main():
       f'at 5 h, {Q["7h"]["g_mn"]:.2f}–{Q["7h"]["g_mx"]:.2f} at 7 h; red: '
       f'{Q["3h"]["r_mn"]:.2f}–{Q["3h"]["r_mx"]:.2f}, {Q["5h"]["r_mn"]:.2f}–{Q["5h"]["r_mx"]:.2f} and '
       f'{Q["7h"]["r_mn"]:.2f}–{Q["7h"]["r_mx"]:.2f}. Field `7h/g2` is the dimmest green field '
-      f'(0.87, 99 live objects); the brightest are `7h/g4` (12.95) and `7h/g5` (12.91).')
-    A('* **Objects larger than 500 px.** Regions over the 15–500 px upper limit are not counted, so '
+      f'(0.87); the brightest are `7h/g4` (12.95) and `7h/g5` (12.91).')
+    A('* **Objects larger than 500 px.** Regions over the 500 px upper limit are not counted, so '
       'the fields that contain them give lower bounds. Fields where such regions cover at least 1 % '
       'of the frame: ' + big_txt + '.')
-    A('* **No saturated or empty fields.** All 32 images have a threshold of 40 grey levels and at '
-      'least 46 counted objects per channel; no field was excluded.')
+    A(f'* **Counted objects per image.** All 32 images have a threshold of 40 grey levels; the '
+      f'smallest count in any channel is {n_min} objects, no field was excluded.')
     A('')
     A('---')
     A('')
     A('## 5. Counts, densities and viability')
     A('')
-    A('![Figure 1 — left: live (green) and dead (red) densities stacked, pooled viability above each bar; '
-      'right: dead fraction, bar = field mean, open circles = individual fields. Error bars = SD across '
-      'fields.](figures/fumehood20_repeat1.png)')
+    A(f'![Figure 1 — left: live (green) and dead (red) densities stacked, pooled viability above each bar; '
+      f'right: dead fraction, bar = field mean, open circles = individual fields. Error bars = SD across '
+      f'fields.](figures/fumehood20_repeat1{sfx}.png)')
     A('')
     A('| Time point | Fields | Live / field | Dead / field | Total / field | Total density (×10⁶ cells cm⁻²) | Mortality, pooled (%) | Mortality, field mean ± SD (pp) | Viability, pooled (%) |')
     A('|---|---|---|---|---|---|---|---|---|')
@@ -250,8 +270,10 @@ def main():
       f'{c5.mort_min:.1f} to {c5.mort_max:.1f} % at 5 h and from {c7.mort_min:.1f} to '
       f'{c7.mort_max:.1f} % at 7 h. At 5 h the field mean ({c5.field_mort_mean:.1f} %) and the pooled '
       f'value ({c5.pooled_mortality:.1f} %) differ because the fields differ in total count as well: '
-      f'field 3 has 124 live and 101 dead objects (44.9 % dead) while field 5 has 686 live and 77 dead '
-      f'(10.1 % dead). At 3 h and 7 h the field means and pooled values are within about 2 pp.')
+      f'field {int(f_hi.field)} has {int(f_hi.live)} live and {int(f_hi.dead)} dead objects '
+      f'({100 * f_hi.dead_fraction:.1f} % dead) while field {int(f_lo.field)} has {int(f_lo.live)} live '
+      f'and {int(f_lo.dead)} dead ({100 * f_lo.dead_fraction:.1f} % dead). At 3 h and 7 h the field '
+      f'mean and pooled values differ by {spread_3:.1f} and {spread_7:.1f} pp.')
     A('')
     A('---')
     A('')
@@ -280,7 +302,7 @@ def main():
     A('* Contact times 3, 5 and 7 h only; no 24 h point.')
     A('* Exposure differs between the three time points (0.2, 3.5 and 2.8 s); the threshold is an '
       'absolute grey level.')
-    A('* Regions larger than 500 px are outside the 15–500 px counting rule and occur in several '
+    A('* Regions larger than 500 px are outside the ' + minpx_txt + ' counting rule and occur in several '
       'fields (§4); counts of those fields are lower bounds.')
     A('* Strain identity is from cell morphology, not from the file names.')
     A('')
@@ -296,11 +318,11 @@ def main():
     A('')
 
     md = '\n'.join(L)
-    md_path = os.path.join(DS, f'fumehood20_report_{STAMP}.md')
+    md_path = os.path.join(DS, f'fumehood20_report_{STAMP}{sfx}.md')
     with open(md_path, 'w', encoding='utf-8') as fh:
         fh.write(md)
 
-    docx_path = os.path.join(DS, f'fumehood20_report_{STAMP}.docx')
+    docx_path = os.path.join(DS, f'fumehood20_report_{STAMP}{sfx}.docx')
     md_to_docx(md_path, docx_path, title=None)
 
     # Word does not keep a heading with a following table across a page break;
@@ -315,7 +337,7 @@ def main():
     except Exception as exc:  # pragma: no cover
         print('!! heading break fix failed:', exc)
 
-    pdf_path = os.path.join(DS, f'fumehood20_report_{STAMP}.pdf')
+    pdf_path = os.path.join(DS, f'fumehood20_report_{STAMP}{sfx}.pdf')
     try:
         import win32com.client as win32
         tmpdir = os.path.join(tempfile.gettempdir(), 'fumehood20_docx')
@@ -335,21 +357,27 @@ def main():
         print('!! PDF failed:', exc)
 
     # ---------------- copies: mirror + personal folder
-    os.makedirs(MIRROR, exist_ok=True)
-    os.makedirs(PERSONAL, exist_ok=True)
+    os.makedirs(mirror, exist_ok=True)
+    os.makedirs(personal, exist_ok=True)
+    FIG = os.path.join(DS, 'figures', f'fumehood20_repeat1{sfx}.png')
     for pth in (md_path, docx_path, pdf_path,
-                os.path.join(DS, 'fumehood20_condition_summary.csv'),
-                os.path.join(DS, 'fumehood20_timepair_comparison.csv'),
-                os.path.join(DS, 'figures', 'fumehood20_repeat1.png'),
-                os.path.join(OUT, 'livedead_raw_counts.csv'),
-                os.path.join(OUT, 'livedead_summary.csv'),
-                os.path.join(OUT, 'acquisition_qc.csv')):
+                os.path.join(DS, f'fumehood20_condition_summary{sfx}.csv'),
+                os.path.join(DS, f'fumehood20_timepair_comparison{sfx}.csv'),
+                FIG,
+                os.path.join(ic_dir, 'livedead_raw_counts.csv'),
+                os.path.join(ic_dir, 'livedead_summary.csv'),
+                os.path.join(ic_dir, 'acquisition_qc.csv')):
         if os.path.exists(pth):
-            shutil.copy2(pth, os.path.join(MIRROR, os.path.basename(pth)))
-            shutil.copy2(pth, os.path.join(PERSONAL, os.path.basename(pth)))
-    os.makedirs(os.path.join(PERSONAL, 'figures'), exist_ok=True)
-    shutil.copy2(os.path.join(DS, 'figures', 'fumehood20_repeat1.png'),
-                 os.path.join(PERSONAL, 'figures', 'fumehood20_repeat1.png'))
+            shutil.copy2(pth, os.path.join(mirror, os.path.basename(pth)))
+    for pth in (md_path, docx_path, pdf_path,
+                os.path.join(DS, f'fumehood20_condition_summary{sfx}.csv'),
+                os.path.join(DS, f'fumehood20_timepair_comparison{sfx}.csv'),
+                FIG):
+        if os.path.exists(pth):
+            shutil.copy2(pth, os.path.join(personal, os.path.basename(pth)))
+    os.makedirs(os.path.join(personal, 'figures'), exist_ok=True)
+    if os.path.exists(FIG):
+        shutil.copy2(FIG, os.path.join(personal, 'figures', os.path.basename(FIG)))
 
     readme = f"""# LIVE/DEAD 通风橱 20 min 流程 (LIVE-DEAD_316L-control-fumehood-20min_20261218, repeat 1)
 
@@ -360,8 +388,9 @@ def main():
 - 流程: rinse 后直接加染剂, 通风橱中 20 min, 然后直接在显微镜下观察并拍照; 本数据集没有风干对比。
   文件按时间点分文件夹: `3h/`, `5h/`, `7h/`, 每个视野 `g<n>.tif` (绿) 与 `r<n>.tif` (红) 同号配对。
 - 计数: ImageJ 1.54 headless, 宏 count_livedead.ijm, 阈值 = 背景众数 + 40 (全组众数 0 → 阈值 40),
-  Analyze Particles 15–500 px, 40X 视野 46 946.10 µm²。每视野原始计数在 `livedead_raw_counts.csv`,
-  每张图的曝光/亮度/大团块在 `acquisition_qc.csv`; OpenCV 8-连通几何复核 32/32 与 ImageJ 计数一致。
+  Analyze Particles **{minpx_txt}**, 圆形度 **0.00–1.00 (完全放宽, 无形状限制)**, 40X 视野 46 946.10 µm²。
+  每视野原始计数在 `livedead_raw_counts.csv`, 每张图的曝光/亮度/大团块在 `acquisition_qc.csv`;
+  OpenCV 8-连通几何复核 32/32 与 ImageJ 计数一致。
 - 结果 (池化): 3 h 总密度 {c3.total_density / 1e6:.2f} × 10⁶ cells/cm², 死亡率 {c3.pooled_mortality:.1f} % (存活 {c3.pooled_viability:.1f} %);
   5 h {c5.total_density / 1e6:.2f} × 10⁶, {c5.pooled_mortality:.1f} % (存活 {c5.pooled_viability:.1f} %);
   7 h {c7.total_density / 1e6:.2f} × 10⁶, {c7.pooled_mortality:.1f} % (存活 {c7.pooled_viability:.1f} %)。
@@ -377,11 +406,11 @@ def main():
   no LIPSS / nanopillar.
 - Procedure: after the saline rinse the stain was added directly, the coupon was kept in the fume hood for 20 min
   and imaged directly under the microscope; there is no air-dried comparison in this dataset. Files are grouped by
-  time point (`3h/`, `5h/`, `7h/`), with `g<n>.tif` (green) and `r<n>.tif` (red) of the same field number.
+  time point (`3h/`, `5h/`, `7h/`), with `g<num>.tif` (green) and `r<num>.tif` (red) of the same field number.
 - Counting: ImageJ 1.54 headless, macro count_livedead.ijm, threshold = background mode + 40 (mode 0 in every
-  image → threshold 40), Analyze Particles 15–500 px, ×40 field 46 946.10 µm². Raw per-field counts in
-  `livedead_raw_counts.csv`; per-image exposure / brightness / large objects in `acquisition_qc.csv`; an OpenCV
-  8-connected recount reproduces all 32 ImageJ counts.
+  image → threshold 40), Analyze Particles **{minpx_txt}**, circularity **0.00–1.00 (no shape restriction)**,
+  ×40 field 46 946.10 µm². Raw per-field counts in `livedead_raw_counts.csv`; per-image exposure / brightness /
+  large objects in `acquisition_qc.csv`; an OpenCV 8-connected recount reproduces all 32 ImageJ counts.
 - Result (pooled): 3 h total density {c3.total_density / 1e6:.2f} × 10⁶ cells/cm², mortality {c3.pooled_mortality:.1f} %
   (viability {c3.pooled_viability:.1f} %); 5 h {c5.total_density / 1e6:.2f} × 10⁶, {c5.pooled_mortality:.1f} %
   ({c5.pooled_viability:.1f} %); 7 h {c7.total_density / 1e6:.2f} × 10⁶, {c7.pooled_mortality:.1f} %
@@ -392,11 +421,11 @@ def main():
   7h/g3 4.9 %), where counts are lower bounds.
 - Strain: not recorded in the file names; rod morphology (aspect ratio ~2–3) → entered as E. coli, to be confirmed.
 - This report covers repeat 1 only (single run); one coupon per time point, fields are sub-samples of that coupon.
-- Report: `fumehood20_report_{STAMP}.docx` / `.pdf` / `.md`.
+- Report: `fumehood20_report_{STAMP}{sfx}.docx` / `.pdf` / `.md`.
 """
-    with open(os.path.join(PERSONAL, 'README_CN_EN.md'), 'w', encoding='utf-8-sig') as fh:
+    with open(os.path.join(personal, 'README_CN_EN.md'), 'w', encoding='utf-8-sig') as fh:
         fh.write(readme)
-    with open(os.path.join(DS, f'README_fumehood20_{STAMP}.md'), 'w', encoding='utf-8') as fh:
+    with open(os.path.join(DS, f'README_fumehood20_{STAMP}{sfx}.md'), 'w', encoding='utf-8') as fh:
         fh.write(readme)
     print('done')
 

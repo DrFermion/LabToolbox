@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import argparse
 import os
 
 import matplotlib
@@ -27,9 +28,17 @@ BAR_C = '#1f77b4'
 
 
 def main():
-    df = pd.read_csv(RAW)
-    os.makedirs(FIGDIR, exist_ok=True)
-    os.makedirs(MIRROR, exist_ok=True)
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--ic-dir', default=os.path.join(DS, 'imagej_counts'))
+    ap.add_argument('--outdir', default=FIGDIR)
+    ap.add_argument('--mirror', default=MIRROR)
+    ap.add_argument('--suffix', default='')
+    ap.add_argument('--minpx', type=int, default=15)
+    a = ap.parse_args()
+    raw_path = os.path.join(a.ic_dir, 'livedead_raw_counts.csv')
+    df = pd.read_csv(raw_path)
+    os.makedirs(a.outdir, exist_ok=True)
+    os.makedirs(a.mirror, exist_ok=True)
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.0, 4.6),
                                    gridspec_kw=dict(wspace=0.28))
     x = np.arange(len(ORDER))
@@ -95,13 +104,13 @@ def main():
 
     fig.text(0.5, 0.015,
              '316L polished control, fume-hood 20 min staining, repeat 1 (18 Dec 2026) · ImageJ 1.54, '
-             'threshold = background mode + 40, particles 15–500 px, ×40 field 46 946.10 µm²\n'
+             f'threshold = background mode + 40, particles {a.minpx}–500 px, ×40 field 46 946.10 µm²\n'
              'error bars = SD across fields · one coupon per time point, n = fields (sub-samples of one coupon)',
              ha='center', va='bottom', fontsize=7.4, color='0.35')
     fig.subplots_adjust(left=0.075, right=0.985, top=0.90, bottom=0.22)
-    out = os.path.join(FIGDIR, 'fumehood20_repeat1.png')
+    out = os.path.join(a.outdir, 'fumehood20_repeat1' + a.suffix + '.png')
     fig.savefig(out, dpi=200)
-    fig.savefig(os.path.join(MIRROR, 'fumehood20_repeat1.png'), dpi=200)
+    fig.savefig(os.path.join(a.mirror, 'fumehood20_repeat1' + a.suffix + '.png'), dpi=200)
     print('saved', out)
 
 
