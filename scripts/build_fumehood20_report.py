@@ -47,7 +47,9 @@ def main():
     ap.add_argument('--mirror', default=MIRROR)
     ap.add_argument('--personal', default=PERSONAL)
     ap.add_argument('--minpx', type=int, default=15)
+    ap.add_argument('--method', default='components', choices=['components', 'clumpsplit'])
     a = ap.parse_args()
+    clump = (a.method == 'clumpsplit')
     ic_dir, sfx, mirror, personal, minpx = a.ic_dir, a.suffix, a.mirror, a.personal, a.minpx
     minpx_txt = f'{minpx}–500 px'
 
@@ -129,7 +131,7 @@ def main():
     A = L.append
     A('# 316L polished control — LIVE/DEAD, fume-hood 20 min staining')
     A('')
-    A('## Repeat 1 data report, 18 December 2026')
+    A('## Repeat 1 data report, 18 December 2026' + (' — clump-split counts' if clump else ''))
     A('')
     A('One run: 32 TIFF images covering 16 fields (3 h: 5 fields, 5 h: 5 fields, 7 h: 6 fields).')
     A('')
@@ -159,8 +161,12 @@ def main():
     A('| Term | Unit | Definition | How it is obtained |')
     A('|---|---|---|---|')
     A('| Field | — | One ×40 microscope field of view | One green + one red image with the same field number |')
-    A('| Live / field | objects | SYTO 9-positive objects in the green-channel image of a field | ImageJ particle count, ' + minpx_txt + ' |')
-    A('| Dead / field | objects | PI-positive objects in the red-channel image of a field | ImageJ particle count, ' + minpx_txt + ' |')
+    if clump:
+        A('| Live / field | objects | SYTO 9-positive objects in the green-channel image of a field, clump-split | ImageJ: regions of ' + minpx_txt + ' counted once; regions >500 px replaced by the number of Find Maxima peaks (prominence 40) inside |')
+        A('| Dead / field | objects | PI-positive objects in the red-channel image of a field, clump-split | Same rule on the red channel |')
+    else:
+        A('| Live / field | objects | SYTO 9-positive objects in the green-channel image of a field | ImageJ particle count, ' + minpx_txt + ' |')
+        A('| Dead / field | objects | PI-positive objects in the red-channel image of a field | ImageJ particle count, ' + minpx_txt + ' |')
     A('| Total / field | objects | Live + dead in the same field | Sum of the two counts |')
     A('| Density | cells cm⁻² | Objects per unit area | Count per field × 1 × 10⁸ / 46 946.10 µm² |')
     A('| Mortality, pooled | % | Dead share of all counted objects at a time point | Sum(dead) / Sum(total) × 100 over the fields |')
@@ -189,23 +195,47 @@ def main():
     A('')
     A('## 3. Counting method')
     A('')
-    A('* **Engine:** ImageJ 1.54 headless, macro `count_livedead.ijm`.')
-    A('* **Channels:** by the channel letter of the file (`g` green, `r` red); the fallback to the '
-      'brightest channel when the named channel is dark was not triggered by any image.')
-    A('* **Threshold:** background = histogram mode of the counting channel (0 in every image of this '
-      'set), threshold = mode + 40 grey levels; `Convert to Mask`.')
-    A(f'* **Particles:** `Analyze Particles`, size **{minpx_txt}**, circularity **0.00–1.00** '
-      '(no shape restriction), no other shape filter.')
-    A('* **Field area:** 46 946.10 µm² at ×40; density = count / field × 1 × 10⁸ / 46 946.10 cells cm⁻².')
-    A('* **Mortality** = dead / (live + dead) × 100; **viability** = live / (live + dead) × 100. '
-      'Both a pooled value (object counts summed over the fields of a time point) and the mean of the '
-      'per-field values with its SD are given.')
-    A('* **Replication:** one coupon per time point. The fields are sub-samples of the same coupon and '
-      'are not independent replicates. The p-values quoted in §6 are field-level Welch t-tests and '
-      'describe the field-to-field spread; they are not a test at coupon level.')
-    A('* **Independent recount check:** the same threshold (mode + 40) and the same ' + minpx_txt +
-      ' size window applied with 8-connected component labelling in OpenCV reproduce the ImageJ count '
-      'for all 32 images exactly.')
+    if clump:
+        A('* **Engine:** ImageJ 1.54 headless. Region count (3–500 px) as in `count_livedead.ijm`; '
+          'peaks inside regions >500 px with `Find Maxima` (`livedead_maxima_coords.ijm`).')
+        A('* **Channels:** by the channel letter of the file (`g` green, `r` red); the green and red '
+          'channels of a field are read separately from the RGB image.')
+        A('* **Threshold:** background = histogram mode of the counting channel, threshold = mode + 40 '
+          'grey levels; 8-connected regions of pixels at or above the threshold.')
+        A(f'* **Regions of {minpx_txt}:** each 8-connected region of {minpx_txt} is one object (the same '
+          'count as `Analyze Particles`, size ' + minpx_txt + ', circularity 0.00–1.00).')
+        A('* **Regions larger than 500 px (clump-split):** each region >500 px is replaced by the number '
+          'of brightness maxima inside it (ImageJ `Find Maxima`, prominence 40 grey levels, 3×3 '
+          'neighbourhood). Maxima outside the mask, or inside a 3–500 px region, are not counted. The '
+          'same calculation at prominence 30 and 50 grey levels is the sensitivity range. A binary '
+          '`Watershed` of the mask leaves these regions mostly unsplit: they are joined by a diffuse halo.')
+        A('* **Field area:** 46 946.10 µm² at ×40; density = count / field × 1 × 10⁸ / 46 946.10 cells cm⁻².')
+        A('* **Mortality** = dead / (live + dead) × 100; **viability** = live / (live + dead) × 100. '
+          'Both a pooled value (object counts summed over the fields of a time point) and the mean of the '
+          'per-field values with its SD are given.')
+        A('* **Replication:** one coupon per time point. The fields are sub-samples of the same coupon and '
+          'are not independent replicates. The p-values quoted in §6 are field-level Welch t-tests and '
+          'describe the field-to-field spread; they are not a test at coupon level.')
+        A('* **Independent recount check:** the threshold (mode + 40) with 8-connected labelling in OpenCV '
+          'reproduces the 3–500 px region count for all 32 images.')
+    else:
+        A('* **Engine:** ImageJ 1.54 headless, macro `count_livedead.ijm`.')
+        A('* **Channels:** by the channel letter of the file (`g` green, `r` red); the fallback to the '
+          'brightest channel when the named channel is dark was not triggered by any image.')
+        A('* **Threshold:** background = histogram mode of the counting channel (0 in every image of this '
+          'set), threshold = mode + 40 grey levels; `Convert to Mask`.')
+        A(f'* **Particles:** `Analyze Particles`, size **{minpx_txt}**, circularity **0.00–1.00** '
+          '(no shape restriction), no other shape filter.')
+        A('* **Field area:** 46 946.10 µm² at ×40; density = count / field × 1 × 10⁸ / 46 946.10 cells cm⁻².')
+        A('* **Mortality** = dead / (live + dead) × 100; **viability** = live / (live + dead) × 100. '
+          'Both a pooled value (object counts summed over the fields of a time point) and the mean of the '
+          'per-field values with its SD are given.')
+        A('* **Replication:** one coupon per time point. The fields are sub-samples of the same coupon and '
+          'are not independent replicates. The p-values quoted in §6 are field-level Welch t-tests and '
+          'describe the field-to-field spread; they are not a test at coupon level.')
+        A('* **Independent recount check:** the same threshold (mode + 40) and the same ' + minpx_txt +
+          ' size window applied with 8-connected component labelling in OpenCV reproduce the ImageJ count '
+          'for all 32 images exactly.')
     A('')
     A('---')
     A('')
@@ -235,9 +265,14 @@ def main():
       f'{Q["3h"]["r_mn"]:.2f}–{Q["3h"]["r_mx"]:.2f}, {Q["5h"]["r_mn"]:.2f}–{Q["5h"]["r_mx"]:.2f} and '
       f'{Q["7h"]["r_mn"]:.2f}–{Q["7h"]["r_mx"]:.2f}. Field `7h/g2` is the dimmest green field '
       f'(0.87); the brightest are `7h/g4` (12.95) and `7h/g5` (12.91).')
-    A('* **Objects larger than 500 px.** Regions over the 500 px upper limit are not counted, so '
-      'the fields that contain them give lower bounds. Fields where such regions cover at least 1 % '
-      'of the frame: ' + big_txt + '.')
+    if clump:
+        A('* **Regions larger than 500 px.** These regions are not single objects: each one is replaced by '
+          'the number of brightness maxima inside it (§3). Regions covering at least 1 % of the frame: '
+          + big_txt + '.')
+    else:
+        A('* **Objects larger than 500 px.** Regions over the 500 px upper limit are not counted, so '
+          'the fields that contain them give lower bounds. Fields where such regions cover at least 1 % '
+          'of the frame: ' + big_txt + '.')
     A(f'* **Counted objects per image.** All 32 images have a threshold of 40 grey levels; the '
       f'smallest count in any channel is {n_min} objects, no field was excluded.')
     A('')
@@ -302,8 +337,13 @@ def main():
     A('* Contact times 3, 5 and 7 h only; no 24 h point.')
     A('* Exposure differs between the three time points (0.2, 3.5 and 2.8 s); the threshold is an '
       'absolute grey level.')
-    A('* Regions larger than 500 px are outside the ' + minpx_txt + ' counting rule and occur in several '
-      'fields (§4); counts of those fields are lower bounds.')
+    if clump:
+        A('* The clump-split count replaces regions >500 px by brightness maxima (§3). A maximum is a '
+          'brightness peak rather than a verified cell; a 3–500 px region that contains two touching '
+          'cells is counted once.')
+    else:
+        A('* Regions larger than 500 px are outside the ' + minpx_txt + ' counting rule and occur in several '
+          'fields (§4); counts of those fields are lower bounds.')
     A('* Strain identity is from cell morphology, not from the file names.')
     A('')
     A('---')
@@ -379,6 +419,33 @@ def main():
     if os.path.exists(FIG):
         shutil.copy2(FIG, os.path.join(personal, 'figures', os.path.basename(FIG)))
 
+    if clump:
+        count_zh = ('- 计数: ImageJ 1.54 headless, 阈值 = 背景众数 + 40, 8-连通区域; 3–500 px 区域各算 1 个对象; '
+                    '>500 px 的大区域用 ImageJ Find Maxima (prominence 40) 落在该区域内的亮度峰数代替 (clump-split)。\n'
+                    '  live = 绿通道 clump-split, dead = 红通道 clump-split; 明细 (g_small_3_500 / g_max_in_big_40 / r_… 及 p30/p50) 在 `livedead_raw_counts.csv`,\n'
+                    '  每张图的曝光/亮度/大团块在 `acquisition_qc.csv`。')
+        count_en = ('- Counting: ImageJ 1.54 headless, threshold = background mode + 40, 8-connected regions; regions of 3–500 px are one object each;\n'
+                    '  regions >500 px are replaced by the number of brightness maxima inside them (ImageJ Find Maxima, prominence 40) — clump-split.\n'
+                    '  live = green clump-split, dead = red clump-split; detail columns (g_small_3_500, g_max_in_big_40, r_…, p30/p50) in `livedead_raw_counts.csv`;\n'
+                    '  per-image exposure / brightness / large regions in `acquisition_qc.csv`.')
+        big_zh = '- 采集: 曝光 3 h = 0.2 s, 5 h = 3.5 s, 7 h = 2.8 s (同一时间点两通道相同, 三个时间点曝光不同)。\n'
+        big_en = ('- Acquisition: exposure 3 h = 0.2 s, 5 h = 3.5 s, 7 h = 2.8 s (same for both channels within a time point,\n'
+                  '  different between time points).\n')
+    else:
+        count_zh = (f'- 计数: ImageJ 1.54 headless, 宏 count_livedead.ijm, 阈值 = 背景众数 + 40 (全组众数 0 → 阈值 40),\n'
+                    f'  Analyze Particles **{minpx_txt}**, 圆形度 **0.00–1.00 (完全放宽, 无形状限制)**, 40X 视野 46 946.10 µm²。\n'
+                    f'  每视野原始计数在 `livedead_raw_counts.csv`, 每张图的曝光/亮度/大团块在 `acquisition_qc.csv`;\n'
+                    f'  OpenCV 8-连通几何复核 32/32 与 ImageJ 计数一致。')
+        count_en = (f'- Counting: ImageJ 1.54 headless, macro count_livedead.ijm, threshold = background mode + 40 (mode 0 in every\n'
+                    f'  image → threshold 40), Analyze Particles **{minpx_txt}**, circularity **0.00–1.00 (no shape restriction)**,\n'
+                    f'  ×40 field 46 946.10 µm². Raw per-field counts in `livedead_raw_counts.csv`; per-image exposure / brightness /\n'
+                    f'  large objects in `acquisition_qc.csv`; an OpenCV 8-connected recount reproduces all 32 ImageJ counts.')
+        big_zh = ('- 采集: 曝光 3 h = 0.2 s, 5 h = 3.5 s, 7 h = 2.8 s (同一时间点两通道相同, 三个时间点曝光不同);\n'
+                  '  部分视野有 >500 px 大团块 (7h/g4 7.3 %, 7h/g5 6.0 %, 7h/r3 5.2 %, 7h/g3 4.9 % 等), 这些视野的计数为下界。\n')
+        big_en = ('- Acquisition: exposure 3 h = 0.2 s, 5 h = 3.5 s, 7 h = 2.8 s (same for both channels within a time point,\n'
+                  '  different between time points); several fields contain >500 px objects (7h/g4 7.3 %, 7h/g5 6.0 %, 7h/r3 5.2 %,\n'
+                  '  7h/g3 4.9 %), where counts are lower bounds.\n')
+
     readme = f"""# LIVE/DEAD 通风橱 20 min 流程 (LIVE-DEAD_316L-control-fumehood-20min_20261218, repeat 1)
 
 双语说明 / Bilingual note
@@ -387,18 +454,13 @@ def main():
 - 数据: 32 张 TIFF, 16 对视野 (3 h 5 视野, 5 h 5 视野, 7 h 6 视野), 仅 316L 抛光不锈钢对照样品, 无 LIPSS / 纳米柱。
 - 流程: rinse 后直接加染剂, 通风橱中 20 min, 然后直接在显微镜下观察并拍照; 本数据集没有风干对比。
   文件按时间点分文件夹: `3h/`, `5h/`, `7h/`, 每个视野 `g<n>.tif` (绿) 与 `r<n>.tif` (红) 同号配对。
-- 计数: ImageJ 1.54 headless, 宏 count_livedead.ijm, 阈值 = 背景众数 + 40 (全组众数 0 → 阈值 40),
-  Analyze Particles **{minpx_txt}**, 圆形度 **0.00–1.00 (完全放宽, 无形状限制)**, 40X 视野 46 946.10 µm²。
-  每视野原始计数在 `livedead_raw_counts.csv`, 每张图的曝光/亮度/大团块在 `acquisition_qc.csv`;
-  OpenCV 8-连通几何复核 32/32 与 ImageJ 计数一致。
+{count_zh}
 - 结果 (池化): 3 h 总密度 {c3.total_density / 1e6:.2f} × 10⁶ cells/cm², 死亡率 {c3.pooled_mortality:.1f} % (存活 {c3.pooled_viability:.1f} %);
   5 h {c5.total_density / 1e6:.2f} × 10⁶, {c5.pooled_mortality:.1f} % (存活 {c5.pooled_viability:.1f} %);
   7 h {c7.total_density / 1e6:.2f} × 10⁶, {c7.pooled_mortality:.1f} % (存活 {c7.pooled_viability:.1f} %)。
   三个时间点之间在视野层面没有分辨出差异 (总密度 Welch p {p['3 h vs 5 h'].p_total:.2f}–{p['3 h vs 7 h'].p_total:.2f};
   死比例 p {p['3 h vs 7 h'].p_mort:.2f}–{p['3 h vs 5 h'].p_mort:.2f})。
-- 采集: 曝光 3 h = 0.2 s, 5 h = 3.5 s, 7 h = 2.8 s (同一时间点两通道相同, 三个时间点曝光不同);
-  部分视野有 >500 px 大团块 (7h/g4 7.3 %, 7h/g5 6.0 %, 7h/r3 5.2 %, 7h/g3 4.9 % 等), 这些视野的计数为下界。
-- 菌种: 文件名没有记录; 图像形态为杆状 (长宽比约 2–3) → 按 E. coli 记, 待确认。
+{big_zh}- 菌种: 文件名没有记录; 图像形态为杆状 (长宽比约 2–3) → 按 E. coli 记, 待确认。
 - 本报告只覆盖 repeat 1 (单次实验); 每时间点 1 块 coupon, 视野是同一块 coupon 的子样本。
 
 ## English
@@ -407,19 +469,13 @@ def main():
 - Procedure: after the saline rinse the stain was added directly, the coupon was kept in the fume hood for 20 min
   and imaged directly under the microscope; there is no air-dried comparison in this dataset. Files are grouped by
   time point (`3h/`, `5h/`, `7h/`), with `g<num>.tif` (green) and `r<num>.tif` (red) of the same field number.
-- Counting: ImageJ 1.54 headless, macro count_livedead.ijm, threshold = background mode + 40 (mode 0 in every
-  image → threshold 40), Analyze Particles **{minpx_txt}**, circularity **0.00–1.00 (no shape restriction)**,
-  ×40 field 46 946.10 µm². Raw per-field counts in `livedead_raw_counts.csv`; per-image exposure / brightness /
-  large objects in `acquisition_qc.csv`; an OpenCV 8-connected recount reproduces all 32 ImageJ counts.
+{count_en}
 - Result (pooled): 3 h total density {c3.total_density / 1e6:.2f} × 10⁶ cells/cm², mortality {c3.pooled_mortality:.1f} %
   (viability {c3.pooled_viability:.1f} %); 5 h {c5.total_density / 1e6:.2f} × 10⁶, {c5.pooled_mortality:.1f} %
   ({c5.pooled_viability:.1f} %); 7 h {c7.total_density / 1e6:.2f} × 10⁶, {c7.pooled_mortality:.1f} %
   ({c7.pooled_viability:.1f} %). The three time points are not separated at field level (total density Welch p
   {p['3 h vs 5 h'].p_total:.2f}–{p['3 h vs 7 h'].p_total:.2f}; dead fraction p {p['3 h vs 7 h'].p_mort:.2f}–{p['3 h vs 5 h'].p_mort:.2f}).
-- Acquisition: exposure 3 h = 0.2 s, 5 h = 3.5 s, 7 h = 2.8 s (same for both channels within a time point,
-  different between time points); several fields contain >500 px objects (7h/g4 7.3 %, 7h/g5 6.0 %, 7h/r3 5.2 %,
-  7h/g3 4.9 %), where counts are lower bounds.
-- Strain: not recorded in the file names; rod morphology (aspect ratio ~2–3) → entered as E. coli, to be confirmed.
+{big_en}- Strain: not recorded in the file names; rod morphology (aspect ratio ~2–3) → entered as E. coli, to be confirmed.
 - This report covers repeat 1 only (single run); one coupon per time point, fields are sub-samples of that coupon.
 - Report: `fumehood20_report_{STAMP}{sfx}.docx` / `.pdf` / `.md`.
 """
