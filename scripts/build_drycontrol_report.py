@@ -105,27 +105,28 @@ def main():
     A = L.append
     A('# 316L polished control — LIVE/DEAD, wet versus fully air-dried staining')
     A('')
-    A('## Repeat 1 data report, 16 December 2026')
+    A('## Data report, 16 December 2026')
     A('')
-    A('First repeat only: 58 TIFF covering 29 fields. A second and a third repeat have not yet been acquired.')
+    A('Single run: 58 TIFF covering 29 fields. The experiment was carried out once and no further repeats were performed.')
     A('')
     A('---')
     A('')
     A('## 0. Scope')
     A('')
     A('This dataset contains LIVE/DEAD images of the 316L polished (untextured) control coupon only: '
-      'no LIPSS and no nanopillar coupons. Two staining routes are present.')
+      'no LIPSS and no nanopillar coupons. One staining procedure was used and the same coupon was '
+      'imaged in two states.')
     A('')
-    A('* **wet** — the in-house wet protocol (surface kept moist; 5 µL working stain under a coverslip '
-      'or as a small pool); 15 min at room temperature in a dark humid chamber; imaged wet.')
-    A('* **dry** — the fume-hood air-drying protocol (v1.1/1.2, 14 December 2026): three saline rinse dishes, '
-      '15 min air-drying on the bench, a 5 µL stain drop on the dried face, 5 min at 37 °C, no coverslip.')
+    A('* **wet** — after the saline rinse, the working stain was added directly to the coupon and left '
+      'to air-dry in the fume hood for 15 min; the coupon was then imaged directly under the microscope.')
+    A('* **dry** — after the wet images were taken, the coupon was returned to the fume hood to dry '
+      'completely and imaged again.')
     A('')
-    A('The file name carries the contact time and the route: `3`, `3.5`, `5`, `7h` are wet fields; '
-      'the suffix `dry` marks the air-dried route (`3.5dry`, `5hdry`). The air-dried route was run at '
-      'two contact times only (3.5 h and 5 h); the wet route has four (3, 3.5, 5, 7 h). One red-channel '
+    A('The file name carries the contact time and the state: `3`, `3.5`, `5`, `7h` are wet images; '
+      'the suffix `dry` marks images taken after complete drying (`3.5dry`, `5hdry`). The wet state was '
+      'imaged at four contact times (3, 3.5, 5, 7 h), the dry state at two (3.5 h and 5 h). One red-channel '
       'image of the 5 h wet set is named `5h-r1.tif` instead of `5-r1.tif`; it is paired with `5-g1.tif` '
-      'by its field number.')
+      'by its field number. The experiment is a single run; no further repeats were performed.')
     A('')
     A('Strain is not written in the file names. The cells in the images are rod-shaped '
       '(length-to-width about 2–2.5, single rods, no grape-like clusters), i.e. bacillary and '
@@ -196,11 +197,9 @@ def main():
       'frame (221 000 px in objects larger than 500 px); `3-r1` has 53 000 px in such objects, '
       '`5-g6` 97 000 px and `3.5-r2` 65 000 px. Objects over 500 px are not counted by the 15–500 px rule, '
       'so the counts of these fields are lower bounds.')
-    A('* **Sampled area differs between routes.** In the wet route 5 µL under the coverslip spreads over '
-      'the coupon face; in the dry route the drop sits on the dried polished face as a smaller drop '
-      '(about 3.3 mm diameter from the measured contact angle). Absolute densities of the two routes '
-      'describe the stained area of each route and are not interchanged; the live/dead ratio is the '
-      'quantity compared in §5.')
+    A('* **Sampled area.** The stain was applied as a 5 µL drop covering a central patch of the polished '
+      'face (about 3.3 mm diameter from the measured contact angle). The wet and dry images are of the '
+      'same coupon and the same stained patch, so the densities of the two states refer to the same area.')
     A('')
     A('---')
     A('')
@@ -253,16 +252,16 @@ def main():
       f'is p = {r5.field_level_welch_p:.3f}.')
     A('')
     A('The two matched times therefore point in different directions: no difference at 3.5 h and a higher '
-      'dead fraction in the dried group at 5 h. With one coupon per condition and one repeat, the present '
-      'data do not establish a mortality difference between the wet and air-dried routes. A repeat is '
-      'needed before the 5 h difference can be treated as an effect of drying.')
+      'dead fraction in the dried group at 5 h. With one coupon and a single run, the present '
+      'data do not establish a mortality difference between the wet and air-dried states. No further '
+      'repeats were performed, so the 5 h difference remains a descriptive observation.')
     A('')
     A('---')
     A('')
-    A('## 6. Limits of this repeat')
+    A('## 6. Limits of this dataset')
     A('')
-    A('* One coupon per condition, repeat 1 only; fields are sub-samples of a single coupon.')
-    A('* The air-dried route covers two contact times (3.5 h, 5 h), the wet route four; no 24 h point.')
+    A('* One coupon, single run; fields are sub-samples of a single coupon and no further repeats were performed.')
+    A('* The dry state covers two contact times (3.5 h, 5 h), the wet state four; no 24 h point.')
     A('* 3 h wet has three fields, one of which (`3-g3`) is empty in green and one (`3-g2`) is dominated '
       'by a bright mass; the 3 h wet mortality is the least supported value in the table.')
     A('* Exposure and green-signal level vary within and between conditions (§3); counts at 3–3.5 h wet '
@@ -326,37 +325,42 @@ def main():
     shutil.copy2(os.path.join(DS, 'figures', 'drycontrol_wet_vs_dry.png'),
                  os.path.join(PERSONAL, 'figures', 'drycontrol_wet_vs_dry.png'))
 
-    readme = f"""# LIVE/DEAD 干燥流程对照 (LIVE-DEAD_316L-control-wet-vs-air-dried_20261216, repeat 1)
+    readme = f"""# LIVE/DEAD 干燥流程对照 (LIVE-DEAD_316L-control-wet-vs-air-dried_20261216)
 
 双语说明 / Bilingual note
 
 ## 中文
 - 数据: 共享文件夹 `Live_Dead Bacteria Test/LIVE-DEAD_316L-control-wet-vs-air-dried_20261216/repeat 1/` — 58 张 TIFF, 29 对视野,
   仅 316L 抛光不锈钢对照样品, 无 LIPSS / 纳米柱。
-- 两种流程: 湿法 (文件名不带后缀: 3, 3.5, 5, 7h) / 完全风干 (文件名后缀 dry: 3.5dry, 5hdry)。
+- 流程: rinse 后直接加染剂, 通风橱风干 15 min, 直接在显微镜下观察 = wet (文件名不带后缀: 3, 3.5, 5, 7h);
+  拍照后放回通风橱彻底风干, 再次拍照 = dry (文件名后缀 dry: 3.5dry, 5hdry)。同一块样品、同一位点。
   `5h-r1.tif` 是 5 h 湿法第 1 视野的红通道图 (漏写 h), 与 `5-g1.tif` 配对。
+  本实验只做了一次, 没有其他 repeat。
 - 计数: ImageJ 1.54 headless, 宏 count_livedead.ijm, 阈值 = 背景众数 + 40, Analyze Particles 15–500 px,
   40X 视野 46 946.10 µm²。每视野原始计数在 `livedead_raw_counts.csv`, 每张图的曝光/亮度/大团块在 `acquisition_qc.csv`。
 - 结果 (池化): 3.5 h 湿法死亡率 {r35.wet_mortality_pooled:.1f}% vs 风干 {r35.dry_mortality_pooled:.1f}%
   (差 {r35.diff_pp:+.1f} pp); 5 h 湿法 {r5.wet_mortality_pooled:.1f}% vs 风干 {r5.dry_mortality_pooled:.1f}%
-  (差 {r5.diff_pp:+.1f} pp)。每个条件只有 1 块样品、重复 1, 只能作描述性比较, 不能判效应。
+  (差 {r5.diff_pp:+.1f} pp)。单次实验, 只能作描述性比较, 不能判效应。
 - 局限: 3 h 湿法仅 3 视野 (3-g3 绿通道近乎空白, 3-g2 有大亮团); 同条件内曝光不一致 (0.2–5.5 s);
-  3/3.5 h 湿法绿信号很弱; 风干法的染色液滴只占抛光面中间一小块 (~3.3 mm)。
+  3/3.5 h 湿法绿信号很弱; 染色液滴只占抛光面中间一小块 (~3.3 mm)。
 - 菌种: 文件名没有记录; 图像形态为杆状 (长约 2 µm, 长宽比 2–2.5) → 按 E. coli 记, 待确认。
 
 ## English
 - Data: shared folder `Live_Dead Bacteria Test/LIVE-DEAD_316L-control-wet-vs-air-dried_20261216/repeat 1/` — 58 TIFF, 29 field pairs,
   316L polished control coupons only, no LIPSS / nanopillar.
-- Two routes: wet (no suffix: 3, 3.5, 5, 7h) and fully air-dried (suffix dry: 3.5dry, 5hdry).
+- Procedure: after the saline rinse the stain was added directly, the coupon was air-dried in the fume hood for 15 min and
+  imaged directly under the microscope = wet (no suffix: 3, 3.5, 5, 7h). After the wet images were taken the coupon was
+  returned to the fume hood to dry completely and imaged again = dry (suffix dry: 3.5dry, 5hdry). Same coupon, same patch.
   `5h-r1.tif` is the red-channel image of field 1 of the 5 h wet set (typo in the name); paired with `5-g1.tif`.
+  The experiment was run once; no further repeats were performed.
 - Counting: ImageJ 1.54 headless, macro count_livedead.ijm, threshold = background mode + 40,
   Analyze Particles 15–500 px, ×40 field 46 946.10 µm². Raw per-field counts in `livedead_raw_counts.csv`;
   per-image exposure / brightness / large-object fraction in `acquisition_qc.csv`.
 - Result (pooled): 3.5 h wet mortality {r35.wet_mortality_pooled:.1f}% vs dried {r35.dry_mortality_pooled:.1f}%
   ({r35.diff_pp:+.1f} pp); 5 h wet {r5.wet_mortality_pooled:.1f}% vs dried {r5.dry_mortality_pooled:.1f}%
-  ({r5.diff_pp:+.1f} pp). One coupon per condition, repeat 1 only: descriptive comparison, no effect verdict.
+  ({r5.diff_pp:+.1f} pp). Single run: descriptive comparison, no effect verdict.
 - Limits: 3 h wet has 3 fields (3-g3 nearly empty in green, 3-g2 has a large bright mass); exposure varies
-  inside conditions (0.2–5.5 s); green signal weak at 3/3.5 h wet; the dried-route stain drop covers only a
+  inside conditions (0.2–5.5 s); green signal weak at 3/3.5 h wet; the stain drop covers only a
   small central patch of the polished face (~3.3 mm diameter).
 - Strain: not recorded in the file names; rod morphology (~2 µm, aspect ratio 2–2.5) → entered as E. coli,
   to be confirmed.
