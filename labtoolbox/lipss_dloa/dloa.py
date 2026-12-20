@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-LIPSS/DLOA 分析器 (spot-based DLOA, 验证版)
+LIPSS/DLOA 分析器 (spot-based DLOA)
 - 输入: SEM 灰度图 (bmp/png/tif)
 - 输出: 周期 (spacing_nm), FFT 角 (theta_fft_deg), 实空间条纹角 (lipss_angle_deg), FWHM
-整合自 sem-fft-analysis 技能的验证脚本 (6 samples, spacing 449-482 nm)。
+最强斑点法；与径向环峰估计及剖面自相关是不同的估计量。
 """
 import os
 
@@ -18,6 +18,8 @@ from ..common.io_utils import save_figure, save_csv, ensure_output_dir
 class DLOAAnalyzer:
     def __init__(self, pixel_size_um=1.0 / 32.0, exclude_radius=40, n_top=20, min_radius=45):
         """pixel_size_um: 每个像素对应的微米数 (31.25 nm/px = 1/32)"""
+        if not np.isfinite(pixel_size_um) or pixel_size_um <= 0:
+            raise ValueError("pixel_size_um must be positive and finite")
         self.pixel_size_um = pixel_size_um
         self.freq_max = 1.0 / (2 * pixel_size_um)
         self.exclude_radius = exclude_radius
@@ -55,32 +57,29 @@ class DLOAAnalyzer:
         """找衍射斑局部极大值 (top-N, 排除中心盘)"""
         h, w = lp.shape
         cy, cx = h // 2, w // 2
-        maxima = []
-        for i in range(2, h - 2):
-            for j in range(2, w - 2):
-                if (i - cy) ** 2 + (j - cx) ** 2 < self.exclude_radius ** 2:
-                    continue
-                v = lp[i, j]
-                if (v > lp[i-1, j-1] and v > lp[i-1, j] and v > lp[i-1, j+1] and
-                    v > lp[i, j-1] and v > lp[i, j+1] and
-                    v > lp[i+1, j-1] and v > lp[i+1, j] and v > lp[i+1, j+1]):
-                    maxima.append((i, j, v))
-        maxima.sort(key=lambda x: x[2], reverse=True)
-        spots = []
-        for (i, j, v) in maxima[:self.n_top]:
-            dx, dy = j - cx, i - cy
-            rad = np.hypot(dx, dy)
-            if rad < self.min_radius:
-                continue
-            spots.append((np.degrees(np.arctan2(dy, dx)) % 180, rad, v))
-        return spots
+        from scipy.ndimage import maximum_filter
+        neighbours = np.ones((3, 3), dtype=bool)
+        neighbours[1, 1] = False
+        strong = lp > maximum_filter(lp, footprint=neighbours)
+        strong[:2, :] = strong[-2:, :] = False
+        strong[:, :2] = strong[:, -2:] = False
+        iy, ix = np.nonzero(strong)
+        # A row bin is 1/h cycles/px, a column bin is 1/w. Express both in
+        # horizontal-bin equivalents so the radius cut and k use the same unit.
+        dx, dy = ix - cx, (iy - cy) * (w / h)
+        radius = np.hypot(dx, dy)
+        candidates = np.flatnonzero(radius >= self.exclude_radius)
+        weights = lp[iy, ix]
+        order = candidates[np.argsort(-weights[candidates], kind="stable")[:self.n_top]]
+        return [(np.degrees(np.arctan2(dy[i], dx[i])) % 180, radius[i], weights[i])
+                for i in order if radius[i] >= self.min_radius]
 
     def _distribution(self, spots, sigma=2.0, bins=181):
         from scipy.ndimage import gaussian_filter
         angs = np.array([s[0] for s in spots])
         wts = np.array([s[2] for s in spots])
         hist, be = np.histogram(angs, bins=bins, range=(0, 180), weights=wts)
-        hist = gaussian_filter(hist, sigma=sigma)
+        hist = gaussian_filter(hist.astype(float), sigma=sigma, mode="wrap")
         hist = hist - hist.min()
         mx = hist.max()
         if mx > 0:
@@ -89,15 +88,30 @@ class DLOAAnalyzer:
 
     @staticmethod
     def _fwhm(x, y):
-        pk = int(np.argmax(y))
-        idx = np.where(y >= 0.5 * y[pk])[0]
-        return x[idx[-1]] - x[idx[0]] if len(idx) else np.nan
+        """Interpolated width of the contiguous dominant peak on a 180° axis."""
+        y = np.asarray(y, dtype=float)
+        if y.size < 3 or not np.isfinite(y).all() or y.max() <= 0:
+            return np.nan
+        peak = int(np.argmax(y))
+        half = y[peak] / 2
+        width = 0.
+        for direction in (-1, 1):
+            previous = y[peak]
+            for d in range(1, len(y)):
+                level = y[(peak + direction * d) % len(y)]
+                if level < half:
+                    width += d - 1 + (previous - half) / (previous - level)
+                    break
+                previous = level
+            else:
+                return np.nan  # no half-height crossing
+        return width * (x[1] - x[0])
 
     def analyze_image(self, path, output_dir=None):
         """分析单张 SEM 图, 返回结果 dict"""
         img = self._read_gray(path)
         img = self._detect_black_border(img)
-        if img.size == 0 or min(img.shape) < 200:
+        if img.size == 0 or min(img.shape) < 200 or np.ptp(img) == 0:
             return None
         h, w = img.shape
         lp = self._log_power(img.astype(np.float32))
@@ -150,6 +164,8 @@ class DLOAAnalyzer:
             r = self.analyze_image(os.path.join(folder, f), output_dir=output_dir)
             if r:
                 results.append(r)
+        if not results:
+            raise ValueError(f"No valid diffraction patterns in {folder}")
         csv_path = save_csv(
             __import__("pandas").DataFrame(results),
             f"{output_dir}/LIPSS_orientation_angles.csv",

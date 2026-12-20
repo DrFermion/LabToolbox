@@ -17,7 +17,7 @@ of SEM images (one or more fields per coupon) it returns, per coupon and per bat
 * the ordered / disordered / bare **area fractions** from a tile map;
 * the debris (bright particle) density per mm².
 
-and the batch-level consistency figures: between-coupon CV of Λ, circular SD of θ,
+and the batch-level consistency figures: between-field CV of Λ, circular SD of θ,
 SD of C, area fractions, plus ICC(1,1) when more than one field per coupon exists.
 
 Why autocorrelation and not the FFT maximum
@@ -69,21 +69,20 @@ from __future__ import annotations
 
 import os
 import re
-import glob
 import json
 import math
-import csv
 
 import numpy as np
 from scipy.ndimage import (gaussian_filter, gaussian_filter1d, rotate,
-                          map_coordinates, label, binary_opening, grey_opening)
+                          label, grey_opening)
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.colors import ListedColormap, BoundaryNorm
 
-from ..common.io_utils import ensure_output_dir, save_csv, save_figure
+from ..common.inputs import parse_period_band, positive_float
+from ..common.io_utils import ensure_output_dir, save_csv
 
 __all__ = ["run", "analyse_image", "annotate_image", "annotate_folder",
            "DEFAULT_QC", "DEFAULT_CRITERIA"]
@@ -131,14 +130,14 @@ DEFAULT_QC = {
 
 #: batch-level consistency criteria (example values, editable per study)
 DEFAULT_CRITERIA = {
-    "cv_period_pct": 3.0,          # between-coupon CV of the period
-    "theta_sd_deg": 3.0,           # between-coupon circular SD of the orientation
+    "cv_period_pct": 3.0,          # between-field CV of the period
+    "theta_sd_deg": 3.0,           # between-field circular SD of the orientation
     "coherence_mean": 0.40,        # mean coherence
     "ordered_mean_pct": 70.0,      # mean ordered-area fraction (monitoring threshold)
-    "ordered_spread_pts": 20.0,    # worst coupon may sit at most this far below the group mean
+    "ordered_spread_pts": 20.0,    # worst field may sit at most this far below the group mean
                                    # (a relative criterion: with ~15 windows per field an
                                    #  absolute floor would just measure sampling granularity)
-    "bare_max_pct": 10.0,          # worst coupon
+    "bare_max_pct": 10.0,          # worst field
 }
 
 CLASS_ORDERED, CLASS_DISORDERED, CLASS_BARE = 2, 1, 0
@@ -239,12 +238,28 @@ def _period_from_profile(prof, px_nm, band_nm=BAND_NM):
 
     ac = np.correlate(prof, prof, mode="full")[len(prof) - 1:]
     ac = ac / (ac[0] + 1e-12)
+    # A sampled sinusoid can have a higher autocorrelation at 2Λ or 3Λ than at
+    # Λ. Use the full spectrum as a guard, not just the in-band maximum. For
+    # broadband/multimodal surfaces keep the original autocorrelation ranking.
+    n = len(prof)
+    freq = np.fft.rfftfreq(n, d=px_nm)
+    amp = np.abs(np.fft.rfft(prof * np.hanning(n)))
+    peak = int(np.argmax(amp))
+    power = amp ** 2
+    narrow = (4 <= peak < len(amp) - 1 and power[peak] > 0 and
+              power[peak-1:peak+2].sum() >= 0.95 * power.sum())
+    if narrow and (freq[peak-1] > 1 / band_nm[0] or freq[peak+1] < 1 / band_nm[1]):
+        return dict(period_nm=np.nan, period_fft_nm=np.nan, ac_strength=0.0,
+                    fft_prominence=np.nan, n_periods=np.nan, period_status="outside_band")
     seg = ac[pmin:pmax + 1]
     idx = np.where((seg[1:-1] > seg[:-2]) & (seg[1:-1] >= seg[2:]))[0] + 1
     lam_ac = np.nan
     strength = 0.0
     if len(idx):
-        k = int(idx[np.argmax(seg[idx])])
+        if narrow:
+            k = int(idx[np.argmin(np.abs(pmin + idx - n / peak))])
+        else:
+            k = int(idx[np.argmax(seg[idx])])
         p0 = pmin + k
         y0, y1, y2 = ac[p0 - 1], ac[p0], ac[p0 + 1]
         den = y0 - 2 * y1 + y2
@@ -255,18 +270,16 @@ def _period_from_profile(prof, px_nm, band_nm=BAND_NM):
             lam_ac, strength = np.nan, float(strength)
 
     # 1-D spectral peak in the same band, for the cross-check
-    n = len(prof)
-    freq = np.fft.rfftfreq(n, d=px_nm)                # cycles / nm
-    amp = np.abs(np.fft.rfft(prof * np.hanning(n)))
     m = (freq > 1.0 / band_nm[1]) & (freq < 1.0 / band_nm[0])
     lam_fft = np.nan
     prom = 0.0
-    if np.any(m):
+    if np.any(m) and np.any(amp[m]):
         j = int(np.argmax(np.where(m, amp, 0)))
         lam_fft = 1.0 / freq[j] if freq[j] > 0 else np.nan
         base = np.median(amp[m])
         prom = float((amp[j] - base) / (base + 1e-12))
     return dict(period_nm=float(lam_ac), ac_strength=strength,
+                period_status="ok" if np.isfinite(lam_ac) else "unresolved",
                 period_fft_nm=float(lam_fft), fft_prominence=prom,
                 n_periods=float(len(prof) / max(lam_ac / px_nm, 1.0)) if np.isfinite(lam_ac) else np.nan)
 
@@ -419,6 +432,12 @@ _COUPON_RE = re.compile(r"^(?P<coupon>[0-9]+)\s*[-_]\s*(?P<position>[0-9]+)", re
 def _coupon_id(path, alias=None):
     if alias:
         return str(alias)
+    # In the 650 series the image name is a field number, not a coupon.
+    parent = os.path.dirname(os.path.abspath(path))
+    if os.path.basename(parent).isdigit():
+        parent = os.path.dirname(parent)
+    if re.fullmatch(r"\d+[LN]", os.path.basename(parent), re.I):
+        return os.path.basename(parent)
     stem = os.path.splitext(os.path.basename(path))[0]
     stem = re.sub(r"_e$", "", stem, flags=re.I)
     m = _COUPON_RE.match(stem)
@@ -533,16 +552,23 @@ def analyse_image(path, pixel_nm=None, tile=None, step=None, qc=None,
     240-800 nm, i.e. the 515 nm LIPSS family).  Pass e.g. ``(380, 1200)`` for 650 nm
     textures or ``(80, 260)`` for HSFL instead of editing the module source.
     """
-    band = tuple(float(v) for v in band_nm) if band_nm else BAND_NM
-    px = pixel_nm or _sidecar_pixel_nm(path) or DEFAULT_PIXEL_NM
+    band = parse_period_band(band_nm) or BAND_NM
+    px = _sidecar_pixel_nm(path) if pixel_nm is None else pixel_nm
+    px = positive_float(DEFAULT_PIXEL_NM if px is None else px)
     if tile is None:
-        tile = int(round(tile_um * 1000.0 / px))
-    tile = max(int(tile), 32)
+        tile = round(positive_float(tile_um) * 1000.0 / px)
+    else:
+        tile = int(positive_float(tile))
+    tile = max(tile, 32)
     qc_override = qc or {}
-    step = int(step or tile)
+    step = tile if step is None else int(positive_float(step))
+    if step < 1:
+        raise ValueError("Expected a step of at least one pixel")
 
     raw = _load_gray(path)
     img = _crop_scalebar(raw)
+    if tile > min(img.shape):
+        raise ValueError("No complete window fits the usable image")
     hp = img - gaussian_filter(img, HP_SIGMA_PX)      # remove illumination envelope
 
     coh, theta = _structure_tensor(hp)
@@ -575,6 +601,7 @@ def analyse_image(path, pixel_nm=None, tile=None, step=None, qc=None,
         "band_hi_nm": band[1],
         "period_nm": per["period_nm"],
         "period_fft_nm": per["period_fft_nm"],
+        "period_status": per["period_status"],
         "period_agree_pct": (100.0 * abs(per["period_nm"] - per["period_fft_nm"])
                              / per["period_nm"]) if np.isfinite(per["period_fft_nm"]) else np.nan,
         "ac_strength": per["ac_strength"],
@@ -611,7 +638,8 @@ def analyse_image(path, pixel_nm=None, tile=None, step=None, qc=None,
                              period_nm=pt["period_nm"], ac_strength=pt["ac_strength"],
                              contrast=float(np.std(pr) / (np.mean(np.abs(t)) + 1e-9)),
                              mean_int=m_int,
-                             valid=int(m_int >= 0.45 * img_med)))
+                             valid=int(m_int >= 0.45 * img_med and
+                                       per["period_status"] != "outside_band")))
             blocks_all.append(t)
     tiles = rows
     if tiles:
@@ -688,8 +716,6 @@ def analyse_image(path, pixel_nm=None, tile=None, step=None, qc=None,
         res.update(reg)
         # ---- area fractions on the rasterised map (overlapping tiles counted once) ----
         cmap_px = _rasterise_classes(tiles, (h, wdt), tile)
-        in_field = cmap_px != -2
-        n_field_px = int(in_field.sum())
         n_ord = int(np.count_nonzero(cmap_px == CLASS_ORDERED))
         n_dis = int(np.count_nonzero(cmap_px == CLASS_DISORDERED))
         n_bar = int(np.count_nonzero(cmap_px == CLASS_BARE))
@@ -786,47 +812,60 @@ def _discover(folder, exts=(".bmp", ".tif", ".tiff", ".png", ".jpg", ".jpeg"),
     return kept
 
 
+def _number(value, fmt='.1f'):
+    return format(value, fmt) if np.isfinite(value) else "N/A"
+
+
 def _batch_stats(df, criteria):
     rows = []
     for grp, sub in df.groupby("group"):
-        lam = sub["period_nm"].to_numpy(float)
-        lam = lam[np.isfinite(lam)]
-        th = sub["theta_deg"].to_numpy(float)
-        coh = sub["coherence"].to_numpy(float)
-        cvs = 100.0 * np.nanstd(lam, ddof=1) / np.nanmean(lam) if len(lam) > 1 else np.nan
-        th_sd = _circ_sd_deg(th) if len(th) > 1 else np.nan
-        ordr = 100.0 * sub["ordered_frac"].to_numpy(float)
-        bare = 100.0 * sub["bare_frac"].to_numpy(float)
+        def finite(name):
+            if name not in sub:
+                return np.empty(0)
+            values = sub[name].to_numpy(float)
+            return values[np.isfinite(values)]
+
+        def mean(values):
+            return float(values.mean()) if values.size else np.nan
+
+        def sd(values):
+            return float(values.std(ddof=1)) if values.size > 1 else np.nan
+
+        lam = finite("period_nm")
+        th = finite("theta_deg")
+        coh = finite("coherence")
+        ordr = 100.0 * finite("ordered_frac")
+        bare = 100.0 * finite("bare_frac")
+        debris = finite("debris_per_mm2")
+        dloa = mean(finite("dloa_deg"))
         rows.append({
             "group": grp, "n_fields": len(sub), "n_coupons": sub["coupon"].nunique(),
-            "period_mean_nm": np.nanmean(lam), "period_sd_nm": np.nanstd(lam, ddof=1) if len(lam) > 1 else np.nan,
-            "period_cv_pct": cvs,
-            "theta_mean_deg": _circ_mean_deg(th), "theta_sd_deg": th_sd,
-            "coherence_mean": np.nanmean(coh), "coherence_sd": np.nanstd(coh, ddof=1) if len(coh) > 1 else np.nan,
-            "contrast_mean": np.nanmean(sub["contrast"]),
-            "ordered_mean_pct": float(np.nanmean(ordr)), "ordered_min_pct": float(np.nanmin(ordr)),
-            "bare_mean_pct": float(np.nanmean(bare)), "bare_max_pct": float(np.nanmax(bare)),
-            "disordered_mean_pct": 100.0 * float(np.nanmean(sub["disordered_frac"])),
-            "debris_median_per_mm2": float(np.nanmedian(sub["debris_per_mm2"])),
-            # regularity tuple group means (Rahner-style; reported, not yet gated)
-            "R_lambda1d_mean": float(np.nanmean(sub["R_lambda1d"])) if "R_lambda1d" in sub else np.nan,
-            "R_lambda2d_mean": float(np.nanmean(sub["R_lambda2d"])) if "R_lambda2d" in sub else np.nan,
-            "gini_period_mean": float(np.nanmean(sub["gini_period"])) if "gini_period" in sub else np.nan,
-            "dloa_deg_mean": float(np.nanmean(sub["dloa_deg"])) if "dloa_deg" in sub else np.nan,
-            "phase_coherence_mean": (float(np.nanmean(sub["phase_coherence"]))
-                                     if "phase_coherence" in sub else np.nan),
-            "dloa_check_vs_10deg": ("PASS" if np.isfinite(np.nanmean(sub["dloa_deg"]))
-                                    and np.nanmean(sub["dloa_deg"]) <= 10.0 else "FAIL")
-            if "dloa_deg" in sub else "n/a",
+            "n_period": len(lam), "n_theta": len(th), "n_ordered": len(ordr),
+            "period_mean_nm": mean(lam), "period_sd_nm": sd(lam),
+            "period_cv_pct": 100.0 * sd(lam) / mean(lam) if mean(lam) > 0 else np.nan,
+            "theta_mean_deg": _circ_mean_deg(th) if th.size else np.nan,
+            "theta_sd_deg": _circ_sd_deg(th) if th.size > 1 else np.nan,
+            "coherence_mean": mean(coh), "coherence_sd": sd(coh),
+            "contrast_mean": mean(finite("contrast")),
+            "ordered_mean_pct": mean(ordr), "ordered_min_pct": min(ordr, default=np.nan),
+            "bare_mean_pct": mean(bare), "bare_max_pct": max(bare, default=np.nan),
+            "disordered_mean_pct": 100.0 * mean(finite("disordered_frac")),
+            "debris_median_per_mm2": float(np.median(debris)) if debris.size else np.nan,
+            # Regularity descriptors are not part of the six batch checks.
+            "R_lambda1d_mean": mean(finite("R_lambda1d")),
+            "R_lambda2d_mean": mean(finite("R_lambda2d")),
+            "gini_period_mean": mean(finite("gini_period")),
+            "dloa_deg_mean": dloa,
+            "phase_coherence_mean": mean(finite("phase_coherence")),
+            "dloa_check_vs_10deg": ("PASS" if dloa < 10.0 else "FAIL") if np.isfinite(dloa) else "N/A",
         })
-    st = rows[0] if rows else {}
     checks = [
-        ("period CV (between coupons)", "period_cv_pct", "le", criteria["cv_period_pct"], "%"),
-        ("orientation SD (between coupons)", "theta_sd_deg", "le", criteria["theta_sd_deg"], "deg"),
+        ("period CV (between fields)", "period_cv_pct", "le", criteria["cv_period_pct"], "%"),
+        ("orientation SD (between fields)", "theta_sd_deg", "le", criteria["theta_sd_deg"], "deg"),
         ("mean coherence", "coherence_mean", "ge", criteria["coherence_mean"], ""),
         ("mean ordered area", "ordered_mean_pct", "ge", criteria["ordered_mean_pct"], "%"),
-        ("worst coupon vs group mean", "ordered_min_pct", "ge", None, "%"),   # dynamic limit
-        ("worst coupon bare area", "bare_max_pct", "le", criteria["bare_max_pct"], "%"),
+        ("lowest field vs group mean", "ordered_min_pct", "ge", None, "%"),   # dynamic limit
+        ("highest field bare area", "bare_max_pct", "le", criteria["bare_max_pct"], "%"),
     ]
     for r in rows:
         verdicts = []
@@ -835,10 +874,16 @@ def _batch_stats(df, criteria):
                 lim = r["ordered_mean_pct"] - criteria["ordered_spread_pts"]
             r["limit_" + key] = lim
             v = r.get(key, np.nan)
-            pass_ = (v <= lim) if op == "le" else (v >= lim)
-            verdicts.append(bool(pass_) and np.isfinite(v))
-            r["chk_" + key] = "PASS" if (pass_ and np.isfinite(v)) else "FAIL"
-        r["verdict"] = "PASS" if all(verdicts) else "FAIL"
+            if not np.isfinite(v) or not np.isfinite(lim) or (key == "ordered_min_pct" and r["n_ordered"] < 2):
+                status = "N/A"
+            else:
+                passed = v <= lim if op == "le" else v >= lim
+                status = "PASS" if passed else "FAIL"
+            verdicts.append(status)
+            r["chk_" + key] = status
+        # An observed failing field stays visible even when batch spread is undefined.
+        r["verdict"] = ("INSUFFICIENT" if "N/A" in verdicts else
+                        "FAIL" if "FAIL" in verdicts else "PASS")
     return rows, checks
 
 
@@ -873,11 +918,11 @@ def _plot_tile_map(img_path, res, out_png, px_nm):
 
     cmap = ListedColormap(["#6e6e6e", "#d62728", "#ff9f1a", "#2ca02c"])
     norm = BoundaryNorm([-1.5, -0.5, 0.5, 1.5, 2.5], cmap.N)
-    canvas = np.full(raw.shape, CLASS_BARE, dtype=float)
     vals = np.full(raw.shape, np.nan)
     tile = int(max(res.get("tile_px", TILE_PX), 32))
+    canvas = _rasterise_classes(tiles, raw.shape, tile)
+    canvas[canvas == -2] = -1  # uncovered image margins are not bare texture
     for t in tiles:
-        canvas[t["y0"]:t["y0"] + tile, t["x0"]:t["x0"] + tile] = t["class"]
         vals[t["y0"]:t["y0"] + tile, t["x0"]:t["x0"] + tile] = t["period_nm"]
     axes[1].imshow(canvas, cmap=cmap, norm=norm, interpolation="nearest")
     axes[1].set_title("class map  (green ordered / orange disordered / red bare / grey excluded)", fontsize=9)
@@ -889,8 +934,9 @@ def _plot_tile_map(img_path, res, out_png, px_nm):
     cb = fig.colorbar(im, ax=axes[2], fraction=0.046, pad=0.02)
     cb.ax.tick_params(labelsize=7)
 
-    fig.suptitle(f"Λ = {res['period_nm']:.1f} nm   θ = {res['theta_deg']:.1f}°   C = {res['coherence']:.3f}"
-                 f"   ordered = {100*res.get('ordered_frac', np.nan):.0f} %", fontsize=10)
+    fig.suptitle(f"Λ = {_number(res['period_nm'])} nm ({res['period_status']})   "
+                 f"θ = {res['theta_deg']:.1f}°   C = {res['coherence']:.3f}   "
+                 f"ordered = {_number(100*res['ordered_frac'], '.0f')} %", fontsize=10)
     fig.tight_layout(rect=(0, 0, 1, 0.94))
     fig.savefig(out_png, dpi=170, bbox_inches="tight")
     plt.close(fig)
@@ -909,14 +955,14 @@ def _plot_summary(df, out_png):
     fig, axes = plt.subplots(1, 3, figsize=(14.0, 4.0))
     metrics = [("period_nm", "period Λ (nm)", "period_sd_nm"),
                ("theta_deg", "orientation θ (deg)", None),
-               ("ordered_frac", "ordered area (fraction)", None)]
+               ("ordered_frac", "ordered area (%)", None)]
     for ax, (col, ylab, errcol) in zip(axes, metrics):
         for g in groups:
             m = (d["group"] == g).to_numpy()
             y = d.loc[m, col].to_numpy(float)
             if col == "ordered_frac":
                 y = 100.0 * y
-            if errcol:
+            if errcol and np.isfinite(d.loc[m, errcol]).any():
                 ax.errorbar(x[m], y, yerr=d.loc[m, errcol].to_numpy(float), fmt="o", ms=5,
                             capsize=2.5, lw=0.9, color=colors[g], label=g)
             else:
@@ -957,7 +1003,7 @@ def annotate_image(path, out_path, res=None, linewidth=1.2, label=True):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    from matplotlib.patches import Rectangle, Patch
+    from matplotlib.patches import Rectangle
 
     if res is None:
         res = analyse_image(path)
@@ -1008,14 +1054,16 @@ def annotate_image(path, out_path, res=None, linewidth=1.2, label=True):
                    else "not measurable")
         stats = (f"{res['coupon']}\n"
                  f"Λ = {lam_txt}    C = {res['coherence']:.2f}\n"
-                 f"ordered {100*res.get('ordered_frac', np.nan):.0f} %   "
-                 f"disordered {100*res.get('disordered_frac', np.nan):.0f} %   "
-                 f"bare {100*res.get('bare_frac', np.nan):.0f} %")
+                 f"ordered {_number(100*res.get('ordered_frac', np.nan), '.0f')} %   "
+                 f"disordered {_number(100*res.get('disordered_frac', np.nan), '.0f')} %   "
+                 f"bare {_number(100*res.get('bare_frac', np.nan), '.0f')} %")
         ax.text(0.015, 0.975, stats, transform=ax.transAxes, fontsize=13, color="white",
                 va="top", ha="left", linespacing=1.45,
                 bbox=dict(facecolor=(0, 0, 0, 0.72), edgecolor=(1, 1, 1, 0.45),
                           boxstyle="round,pad=0.45"), zorder=8)
-        if n_bad == 0:
+        if not np.isfinite(res.get("ordered_frac", np.nan)):
+            ax.set_title("QC unavailable: " + res.get("period_status", "no valid windows"))
+        elif n_bad == 0:
             ax.text(0.985, 0.975, "no defective region detected", transform=ax.transAxes,
                     fontsize=12, color=(0.75, 1, 0.75), va="top", ha="right",
                     bbox=dict(facecolor=(0, 0, 0, 0.72), edgecolor="none", pad=4), zorder=8)
@@ -1078,8 +1126,8 @@ def annotate_folder(folder, out_dir, pixel_nm=None, tile=None, step=None,
                          bare_frac=res["bare_frac"], invalid_frac=res.get("invalid_frac", np.nan),
                          mode=res.get("mode"), n_tiles=res.get("n_tiles")))
         if verbose:
-            print(f"  {os.path.basename(out):28s} ordered {100*res['ordered_frac']:5.1f} %  "
-                  f"disordered {100*res['disordered_frac']:5.1f} %  bare {100*res['bare_frac']:5.1f} %")
+            print(f"  {os.path.basename(out):28s} ordered {_number(100*res['ordered_frac'])} %  "
+                  f"disordered {_number(100*res['disordered_frac'])} %  bare {_number(100*res['bare_frac'])} %")
     df = pd.DataFrame(rows)
     if len(df):
         save_csv(df, os.path.join(out_dir, "quality_map_summary.csv"))
@@ -1113,15 +1161,15 @@ def run(folder, output_dir=None, pixel_nm=None, tile=None, step=None,
     out = ensure_output_dir(output_dir or os.path.join(
         "output", "sem_texture_" + datetime.date.today().strftime("%Y%m%d")))
     figdir = ensure_output_dir(os.path.join(out, "figures"))
-    tiledir = ensure_output_dir(os.path.join(out, "tiles"))
     qc = dict(qc or {})                 # partial overrides, applied per structure mode
     criteria = dict(DEFAULT_CRITERIA, **(criteria or {}))
 
-    items = _discover(folder, exclude=exclude)
+    items = [(group, path) for group, path in _discover(folder, exclude=exclude)
+             if not os.path.normcase(path).startswith(os.path.normcase(os.path.abspath(figdir)) + os.sep)]
     if not items:
         raise FileNotFoundError(f"no SEM images under {folder}")
 
-    rows, tiles_all, imgs, tiles_by_img = [], [], {}, {}
+    rows, tiles_all, maps = [], [], []
     for grp, path in items:
         try:
             r = analyse_image(path, pixel_nm=pixel_nm, tile=tile, step=step, qc=qc,
@@ -1132,16 +1180,19 @@ def run(folder, output_dir=None, pixel_nm=None, tile=None, step=None,
             continue
         r["group"] = grp
         r["path"] = path
+        field = os.path.relpath(path, folder).replace(os.sep, "/")
+        r["field"] = field
         rows.append(r)
-        imgs[(grp, r["file"])] = path
         tiles = r.pop("_tiles", [])
-        tiles_by_img[(grp, r["file"])] = tiles
+        if figures:
+            maps.append((r, tiles))
         for t in tiles:
-            t.update(group=grp, file=r["file"], coupon=r["coupon"])
+            t.update(group=grp, file=r["file"], coupon=r["coupon"], field=field)
             tiles_all.append(t)
         if verbose:
-            print(f"  {grp}/{r['file']:<16s} Λ={r['period_nm']:7.1f} nm  θ={r['theta_deg']:6.1f}°  "
-                  f"C={r['coherence']:.3f}  ordered={100*r['ordered_frac']:5.1f}%  bare={100*r['bare_frac']:4.1f}%")
+            print(f"  {field} Λ={_number(r['period_nm'])} nm ({r['period_status']})  "
+                  f"θ={r['theta_deg']:.1f}°  C={r['coherence']:.3f}  "
+                  f"ordered={_number(100*r['ordered_frac'])}%  bare={_number(100*r['bare_frac'])}%")
 
     if not rows:
         raise RuntimeError("every image failed to analyse")
@@ -1167,13 +1218,13 @@ def run(folder, output_dir=None, pixel_nm=None, tile=None, step=None,
 
     made = []
     if figures:
-        for (grp, fname), path in imgs.items():
-            base = next(x for x in rows if x["file"] == fname and x["group"] == grp)
-            r = dict(base)
-            r["_tiles"] = tiles_by_img.get((grp, fname), [])
+        for base, tiles in maps:
+            r = dict(base, _tiles=tiles)
+            fname = r["field"]
+            sub = ensure_output_dir(os.path.join(figdir, os.path.dirname(fname)))
             try:
-                made.append(_plot_tile_map(path, r, os.path.join(
-                    figdir, (os.path.splitext(fname)[0] + "_map.png")), r["pixel_nm"]))
+                made.append(_plot_tile_map(r["path"], r, os.path.join(
+                    sub, os.path.splitext(r["file"])[0] + "_map.png"), r["pixel_nm"]))
             except Exception as exc:
                 if verbose:
                     print(f"  !! figure {fname}: {exc}")
@@ -1192,9 +1243,14 @@ def run(folder, output_dir=None, pixel_nm=None, tile=None, step=None,
     md.append("|---|---|---|---|---|---|---|---|---|---|")
     for s in stats:
         md.append(f"| {s['group']} | {s['n_fields']} | {s['n_coupons']} | "
-                  f"{s['period_mean_nm']:.1f} ± {s['period_sd_nm']:.1f} | {s['period_cv_pct']:.2f} | "
-                  f"{s['theta_mean_deg']:.1f} ± {s['theta_sd_deg']:.1f} | {s['coherence_mean']:.3f} | "
-                  f"{s['ordered_mean_pct']:.1f} | {s['bare_mean_pct']:.1f} | **{s['verdict']}** |")
+                  f"{_number(s['period_mean_nm'])} ± {_number(s['period_sd_nm'])} | "
+                  f"{_number(s['period_cv_pct'], '.2f')} | "
+                  f"{_number(s['theta_mean_deg'])} ± {_number(s['theta_sd_deg'])} | "
+                  f"{_number(s['coherence_mean'], '.3f')} | {_number(s['ordered_mean_pct'])} | "
+                  f"{_number(s['bare_mean_pct'])} | **{s['verdict']}** |")
+    md.append("")
+    md.append("N/A = unavailable; spread requires at least two fields with finite values. "
+              "INSUFFICIENT = not all batch checks are estimable. Individual checks remain visible below.")
     md.append("")
     md.append("## Criteria applied")
     md.append("")
@@ -1210,13 +1266,16 @@ def run(folder, output_dir=None, pixel_nm=None, tile=None, step=None,
     md.append("")
     md.append("## Per-image results")
     md.append("")
-    cols = ["group", "coupon", "file", "period_nm", "theta_deg", "coherence", "contrast",
+    md.append("outside_band: the dominant narrow spectral line is outside the selected period band; "
+              "check the calibration and band. No ordered-area verdict is assigned to this field.")
+    md.append("")
+    cols = ["group", "coupon", "field", "period_nm", "period_status", "theta_deg", "coherence", "contrast",
             "ordered_frac", "disordered_frac", "bare_frac", "debris_per_mm2"]
     md.append("| " + " | ".join(cols) + " |")
     md.append("|" + "---|" * len(cols))
     for _, r in df.iterrows():
         md.append("| " + " | ".join(
-            f"{r[c]:.3g}" if isinstance(r[c], (float, np.floating)) else str(r[c]) for c in cols) + " |")
+            _number(r[c], '.3g') if isinstance(r[c], (float, np.floating)) else str(r[c]) for c in cols) + " |")
     md.append("")
     md.append("## Regularity tuple (Rahner-style)")
     md.append("")
@@ -1235,7 +1294,7 @@ def run(folder, output_dir=None, pixel_nm=None, tile=None, step=None,
               "near zero on real LSFL and should be read relatively._")
     md.append("")
     md.append("ICC(1,1) of the period: " + ", ".join(
-        f"{g}: {'n/a (single field per coupon)' if not np.isfinite(v) else f'{v:.3f}'}" for g, v in icc.items()))
+        f"{g}: {'N/A (insufficient replication or variation)' if not np.isfinite(v) else f'{v:.3f}'}" for g, v in icc.items()))
     rp = os.path.join(out, "report_sem_texture.md")
     with open(rp, "w", encoding="utf-8") as fh:
         fh.write("\n".join(md))
@@ -1256,7 +1315,7 @@ def run(folder, output_dir=None, pixel_nm=None, tile=None, step=None,
     if verbose:
         print(f"\noutput: {out}")
         for s in stats:
-            print(f"  {s['group']}: Λ {s['period_mean_nm']:.1f} ± {s['period_sd_nm']:.1f} nm "
-                  f"(CV {s['period_cv_pct']:.2f} %), θ SD {s['theta_sd_deg']:.1f}°, "
-                  f"ordered {s['ordered_mean_pct']:.0f} %  -> {s['verdict']}")
+            print(f"  {s['group']}: Λ {_number(s['period_mean_nm'])} ± {_number(s['period_sd_nm'])} nm "
+                  f"(CV {_number(s['period_cv_pct'], '.2f')} %), θ SD {_number(s['theta_sd_deg'])}°, "
+                  f"ordered {_number(s['ordered_mean_pct'], '.0f')} %  -> {s['verdict']}")
     return result

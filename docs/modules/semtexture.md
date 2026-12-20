@@ -1,5 +1,9 @@
 # semtexture — SEM texture uniformity & processing consistency / SEM 织构均匀性与工艺一致性
 
+> **Current source / 当前源码** — [Analysis contracts, changes and migration / 计算口径与迁移](../analysis-contracts.md).
+> This page also records historical behaviour. Where a baseline example differs, the migration notes apply. 本页保留历史基线；与当前实现不同处以迁移说明为准。
+> The field identifier includes the complete relative path. Batch spread is among fields, not among coupon means. 视野键包含完整相对路径；批内离散度是视野间的，不是样品均值间的。
+
 > [← Module index](README.md) · [English](#english) · [中文](#中文)
 
 ## English
@@ -14,13 +18,13 @@
 * the profile contrast `K` — visible ripple strength;
 * the **ordered / disordered / bare area fractions** from a tile map;
 * the **debris density** (bright particles per mm²);
-* batch-level consistency figures: between-coupon CV of `Λ`, circular SD of `θ`, SD of `C`, area fractions, and ICC(1,1) when more than one field per coupon exists.
+* batch-level consistency figures: between-field CV of `Λ`, circular SD of `θ`, SD of `C`, area fractions, and ICC(1,1) when more than one field per coupon exists.
 
 It is the multi-coupon consistency counterpart to [`lipss_dloa`](lipss_dloa.md) (fast whole-field orientation) and [`surfmetrics`](surfmetrics.md) (AFM profiles). Defaults are calibrated on the 515 nm coupon series (2026-11-03).
 
-**Why autocorrelation and not the FFT maximum?** As documented in the module: on 3 k images (31.25 nm/px) the ripple fundamental is ~12 px, but the 2-D FFT power in that band is dominated by the slow illumination envelope at 80–90 px, so "take the strongest peak" returns 450–500 nm instead of the ripple period (the documented v4 defect of the older DLOA pipeline; Rahner et al. 2026 describe the same peak-switching mechanism and why DC removal plus a Hann window are mandatory). Averaging intensity samples along the ripple tangent (phase-coherent) and autocorrelating the resulting 1-D profile isolates the fundamental and is far more stable.
+**Why use profile autocorrelation?** It measures recurring spacing normal to the ridges after averaging along them. A single spectral maximum can reflect illumination, a harmonic or a different orientation. The two estimators need not select the same peak.
 
-**Measured, not assumed (2026-11-11 re-run).** `scripts/sem_integrity_crosscheck.py` runs five independent extraction methods on the same six 515 nm LIPSS fields: profile autocorrelation **362.9 ± 3.3 nm** (CV 0.9 %), radial 2-D FFT peak 372.5, 1-D profile FFT 370.5, 2-D autocorrelation 365.1, areal PSD 365.3, naive FFT maximum 373.9. The pixel size was verified three ways (scale bar in the image footer = 32 px/µm, JSM sidecar `SM_MICRON_BAR 32`, this module's 31.25 nm/px default). The SEM result is therefore **5.6 % below the AFM ZSR median 384.6 nm** — the same order as the published technique-to-technique spread (5.1 %, Götte et al. 2025) and *not* a calibration error: matching the AFM value would require 33.11 nm/px (1 µm = 30.2 px), contradicting the instrument. An earlier version of this documentation claimed "375–395 nm, matching AFM 384.6 nm"; that range does not reproduce (repo run of 2026-11-03: 362.95 nm) and the claim has been replaced by the numbers above. Cross-technique agreement must be shown with a **matched-area AFM + SEM** comparison.
+**Calibration and estimator choice.** The image scale bar and matching sidecar may encode the same instrument setting. A program default is not an independent calibration. For cross-method comparisons keep the crop, field identity and scale fixed, and report the estimator, search band and any excluded field.
 
 ### Conventions and inputs
 
@@ -39,7 +43,7 @@ Default output directory: `output/sem_texture_<YYYYMMDD>/` with `figures/` and `
 |---|---|
 | `sem_texture_metrics.csv` | One row per field: period (profile/FFT/agreement), orientation and its SD, coherence, contrast, autocorrelation strength, FFT prominence, periods per FOV, debris count/density/area, mode, tile statistics, area fractions, family angles/periods, tile-level period statistics, the regularity tuple (`R_lambda1d`, `R_lambda2d`, `gini_period`, `dloa_deg`, `phase_rms_deg`, `phase_coherence`), and the band actually used (`band_lo_nm`, `band_hi_nm`) |
 | `sem_texture_tiles.csv` | One row per tile: `y0`, `x0`, coherence, theta, period, ac strength, contrast, mean intensity, valid flag, family, class, severity, excess ratio, group/file/coupon |
-| `sem_texture_consistency.csv` | One row per group: field/coupon counts, period mean/SD/CV, theta mean/circular SD, coherence, contrast, ordered/bare/disordered means and extremes, debris median, per-check limits and PASS/FAIL, verdict |
+| `sem_texture_consistency.csv` | One row per group: field/coupon counts, period mean/SD/CV, theta mean/circular SD, coherence, contrast, ordered/bare/disordered means and extremes, debris median, per-check limits and PASS/FAIL/N/A, verdict |
 | `sem_texture_checks.json` | The six batch checks (label, column, operator, limit, unit) as JSON |
 | `report_sem_texture.md` | Markdown digest: batch table, criteria table with verdicts, per-image results, ICC(1,1) of the period |
 | `figures/<stem>_map.png` | Per field: raw image; class map (green ordered / orange disordered / red bare / grey excluded); local period map with colour bar |
@@ -95,12 +99,12 @@ Six checks (`DEFAULT_CRITERIA`, all must pass for a PASS verdict):
 
 | # | Check | Criterion |
 |---|---|---|
-| 1 | period CV between coupons | `≤ cv_period_pct = 3.0 %` |
-| 2 | orientation SD between coupons | `≤ theta_sd_deg = 3.0°` |
+| 1 | period CV between fields | `≤ cv_period_pct = 3.0 %` |
+| 2 | orientation SD between fields | `≤ theta_sd_deg = 3.0°` |
 | 3 | mean coherence | `≥ coherence_mean = 0.40` |
 | 4 | mean ordered area | `≥ ordered_mean_pct = 70 %` |
-| 5 | worst coupon vs group mean | `ordered_min_pct ≥ ordered_mean_pct − ordered_spread_pts (20 pts)` (relative uniformity) |
-| 6 | worst coupon bare area | `≤ bare_max_pct = 10 %` |
+| 5 | worst field vs group mean | `ordered_min_pct ≥ ordered_mean_pct − ordered_spread_pts (20 pts)` (relative uniformity) |
+| 6 | worst field bare area | `≤ bare_max_pct = 10 %` |
 
 ICC(1,1) (one-way random effects, Shrout & Fleiss formulation) is computed per group from the field periods grouped by coupon, only for coupons with >1 field:
 
@@ -168,13 +172,13 @@ CLI `labtoolbox sem-texture --folder … [--pixel-nm …] [--band-nm LO HI] [--t
 
 ### Assumptions, limitations and known quirks
 
-* **`BAND_NM = (240, 800)` nm is the default band** and matches the 515 nm LIPSS family (`0.5λ–1.5λ`). It is now overridable per run (`band_nm` / `--band-nm LO HI`), so 650 nm textures and HSFL no longer need a source edit. The bundled synthetic image (176.8 nm fringe period, below the default band) is reported as `Λ ≈ 530 nm` when the band is left at its default — a reminder to set the band before trusting `Λ`.
+* **The default period band is 240–800 nm.** Set `band_nm`, `--band-nm LO HI` or the GUI period range separately from the pixel calibration. A concentrated, resolved out-of-band spectral peak yields `period_status=outside_band` instead of a higher autocorrelation multiple. This guard is not a general harmonic classifier for broadband images.
 * **Mode and thresholds are calibrated heuristics.** `SINGLE_AC_SPLIT = 0.60`, the two QC presets and the six batch criteria were tuned on the 515 nm series; other textures (pillar lattices, different magnification) may need `qc`/`criteria` overrides.
 * **The classification window is physical (2 µm default) but the high-pass is 20 px**, so the removed illumination scale differs with magnification (0.625 µm at 3 k, 156 nm at 12 k).
 * **Area fractions are pixel fractions of the rasterised class map**; with overlapping tiles the worst class wins per pixel. With the default non-overlapping step they equal the painted area, but `tile_frac_ordered` (count-based) can differ from `ordered_frac` (area-based) when tiles overlap.
 * **`single`/`mixed` mode** is decided from the field autocorrelation strength, not from the folder name; a `mixed` field is modelled as two orthogonal families with the *same* period, which is an approximation for pillar lattices.
-* **NaN propagation.** Fields where the period cannot be fitted keep NaN in `period_nm`/`theta_*` and still enter the batch statistics (`np.nan*` functions), so a group with one valid field has `period_sd = NaN` and CV/θ-SD checks `FAIL` (not enough fields). ICC returns NaN for single-field coupons.
-* **Markdown digest is Chinese-only**, while the CSV/JSON outputs are language-neutral; the `verdict` is a plain `PASS`/`FAIL` string.
+* **Missing estimates.** Each metric uses its own finite fields. A spread needs at least two. The CSV leaves undefined numeric cells empty; the report displays `N/A`. When any required check is unavailable the verdict is `INSUFFICIENT`. Other check results, including `FAIL`, remain visible.
+* The verdict is `PASS` only if all checks pass, and `FAIL` if all can be estimated but at least one fails. These checks weight fields, not coupons.
 * **`_crop_scalebar` is a relative heuristic**: dark sample regions at the bottom of the field can be (partially) cropped; a bright footer survives.
 * **Debris counting** uses bright particles relative to a 15×15 grey opening; large bright regions (contamination patches) appear as one large object and are counted as one, not by area.
 * The `strength`/`prominence` values are relative to local spectral medians and are not comparable across images; use them as internal diagnostics.
@@ -183,10 +187,10 @@ CLI `labtoolbox sem-texture --folder … [--pixel-nm …] [--band-nm LO HI] [--t
 
 ### QC and validation
 
-* Built-in batch QC: the six criteria + per-check limits and PASS/FAIL (`sem_texture_checks.json`, markdown), ICC(1,1) for replicated fields, visual class maps per field and annotated copies (`annotate_folder`) for human review.
+* Built-in batch QC: the six criteria + per-check limits and PASS/FAIL/N/A (`sem_texture_checks.json`, markdown), ICC(1,1) for replicated fields, visual class maps per field and annotated copies (`annotate_folder`) for human review.
 * The annotated PNG is the intended reviewer artifact: defective areas are tinted by severity but the SEM structure remains visible, and the in-image statistics box documents `Λ`, `C` and area fractions.
-* Validation history (**corrected 2026-11-11**): the profile-autocorrelation period on the six 515 nm LIPSS fields is **362.9 ± 3.3 nm** (CV 0.9 %), reproducible across two independent runs (this documentation and `output/sem_texture_20261103`, both 362.95 nm on that group). Five alternative extraction methods on the same fields give 365–374 nm. The older claim of "375–395 nm, matching AFM 384.6 nm" **does not reproduce** and was removed: the SEM values sit 5.6 % below the AFM ZSR median, which is the same order as the published technique-to-technique spread (5.1 %, Götte et al. 2025) and cannot be explained by pixel calibration (verified three ways; matching the AFM would need 33.11 nm/px). The regularity tuple is validated on synthetic gratings/noise/phase-jump fields in `tests/test_semtexture_regularity.py`.
-* Reproduced for this documentation (commit `0e0508e`, Python 3.11, NumPy 2.4/SciPy 1.17): `run()` on the single-image `data/examples/sem_test` folder produced `sem_texture_metrics.csv`, `tiles.csv`, `consistency.csv`, `checks.json` and the markdown report; the field period came out `530.4 nm` (profile) vs `673.4 nm` (FFT), `θ = 45.0°`, `C = 0.980`, ordered/disordered/bare = 0/100/0 %, 64 tiles of 64 px (2 µm), verdict `FAIL` (single field → CV/θ-SD not computable; band mismatch of the synthetic 176.8 nm texture as noted above). This illustrates both the output contract and the band limitation.
+* Repeated runs on the same input test repeatability, not independent sampling or calibration. `tests/test_semtexture_regularity.py` covers synthetic gratings, noise and phase jumps.
+* The bundled single-field grating (`data/examples/sem_test`, 31.25 nm/px) has a nominal period of 176.8 nm. The default band rejects it; `--band-nm 100 240` gives about 177.3 nm at 45°. Neither run provides between-field dispersion: both verdicts are `INSUFFICIENT`.
 
 ### References
 
@@ -218,13 +222,13 @@ CLI `labtoolbox sem-texture --folder … [--pixel-nm …] [--band-nm LO HI] [--t
 * 剖面对比度 `K`——可见条纹强度；
 * 由分块图得到的**有序 / 无序 / 空白（未加工）面积分数**；
 * **缺陷（亮颗粒）密度**（每 mm²）；
-* 批次级一致性指标：样片间 `Λ` 的 CV、`θ` 的圆标准差、`C` 的标准差、面积分数，以及同一测点多视野时的 ICC(1,1)。
+* 批次级一致性指标：视野间 `Λ` 的 CV、`θ` 的圆标准差、`C` 的标准差、面积分数，以及同一测点多视野时的 ICC(1,1)。
 
 它是 [`lipss_dloa`](lipss_dloa.md)（快速整场取向）与 [`surfmetrics`](surfmetrics.md)（AFM 剖面）的多测点一致性对应物。默认值在 515 nm 样片系列上标定（2026-11-03）。
 
-**为什么用自相关而不是 FFT 最大值？** 如模块所述：3k 图（31.25 nm/px）上条纹基频约 12 px，但该频段的二维 FFT 功率被 80–90 px 的慢变照明包络主导，于是"取最强峰"得到 450–500 nm 而不是真实条纹周期（旧 DLOA 流程已记录的 v4 缺陷；Rahner 等 2026 也描述了同一 peak-switching 机制，并指出去 DC + Hann 窗是必需步骤）。沿条纹切向（相位相干地）平均强度、再对得到的一维剖面做自相关，可以稳定地分离出基频。
+**为什么用剖面自相关？** 沿脊线平均后，再沿法向找重复间距。单个谱峰可能来自照明、谐波或另一方向，两种估计量不一定选中同一个峰。
 
-**实测而非假定（2026-11-11 重跑）。** `scripts/sem_integrity_crosscheck.py` 在同样的 6 个 515 nm LIPSS 视野上用五种独立取法：平均剖面自相关 **362.9 ± 3.3 nm**（CV 0.9 %）、径向 2D-FFT 峰 372.5、一维剖面 FFT 370.5、二维自相关 365.1、面积 PSD 365.3、朴素 FFT 最大峰 373.9。像素尺寸已三重核验（图内脚注白条 32 px/µm、JSM sidecar `SM_MICRON_BAR 32`、本模块默认 31.25 nm/px）。因此 SEM 结果比 **AFM ZSR 中位 384.6 nm 低 5.6 %**，与文献中跨技术差异（5.1 %，Götte 等 2025）同量级，且**不是标定错误**：若要与 AFM 对齐需 33.11 nm/px（1 µm = 30.2 px），与仪器自述矛盾。本文件旧版曾声称"375–395 nm，与 AFM 384.6 nm 吻合"，该区间**复现不出来**（仓库 2026-11-03 运行结果 362.95 nm），已用上述实测数字取代。跨技术一致必须靠**同区域 AFM + SEM** 配对测量证明。
+**标定和算法口径。** 图中比例尺和配套元数据可能来自同一仪器设定。程序默认值不是独立标定。跨方法比较需固定裁剪范围、视野身份和尺度，注明估计量、搜索频带及剔除的视野。
 
 ### 约定与输入
 
@@ -243,7 +247,7 @@ CLI `labtoolbox sem-texture --folder … [--pixel-nm …] [--band-nm LO HI] [--t
 |---|---|
 | `sem_texture_metrics.csv` | 每视野一行：周期（剖面/FFT/一致性）、取向及其标准差、相干度、对比度、自相关强度、FFT 显著性、每视野周期数、缺陷计数/密度/面积、模式、分块统计、面积分数、族角度/周期、分块级周期统计，以及规则度元组（`R_lambda1d`、`R_lambda2d`、`gini_period`、`dloa_deg`、`phase_rms_deg`、`phase_coherence`）与实际使用的周期带（`band_lo_nm`、`band_hi_nm`） |
 | `sem_texture_tiles.csv` | 每分块一行：`y0`、`x0`、相干度、theta、周期、ac 强度、对比度、平均强度、有效标志、族、类、severity、excess ratio、group/file/coupon |
-| `sem_texture_consistency.csv` | 每组一行：视野/样片数、周期 mean/SD/CV、theta 均值/圆 SD、相干度、对比度、有序/空白/无序均值与极值、缺陷中位数、各判据限值与 PASS/FAIL、总 verdict |
+| `sem_texture_consistency.csv` | 每组一行：视野/样片数、周期 mean/SD/CV、theta 均值/圆 SD、相干度、对比度、有序/空白/无序均值与极值、缺陷中位数、各判据限值与 PASS/FAIL/N/A、总 verdict |
 | `sem_texture_checks.json` | 六个批次判据（标签、列、运算符、限值、单位）的 JSON |
 | `report_sem_texture.md` | Markdown 摘要：批次表、带判定的判据表、逐图结果、周期的 ICC(1,1) |
 | `figures/<stem>_map.png` | 每视野：原图；类别图（绿=有序 / 橙=无序 / 红=空白 / 灰=排除）；局域周期图带色标 |
@@ -299,12 +303,12 @@ CLI `labtoolbox sem-texture --folder … [--pixel-nm …] [--band-nm LO HI] [--t
 
 | # | 判据 | 阈值 |
 |---|---|---|
-| 1 | 样片间周期 CV | `≤ cv_period_pct = 3.0 %` |
-| 2 | 样片间取向 SD | `≤ theta_sd_deg = 3.0°` |
+| 1 | 视野间周期 CV | `≤ cv_period_pct = 3.0 %` |
+| 2 | 视野间取向 SD | `≤ theta_sd_deg = 3.0°` |
 | 3 | 平均相干度 | `≥ coherence_mean = 0.40` |
 | 4 | 平均有序面积 | `≥ ordered_mean_pct = 70 %` |
-| 5 | 最差样片 vs 组均值 | `ordered_min_pct ≥ ordered_mean_pct − ordered_spread_pts (20 pt)`（相对均匀性） |
-| 6 | 最差样片空白面积 | `≤ bare_max_pct = 10 %` |
+| 5 | 最差视野 vs 组均值 | `ordered_min_pct ≥ ordered_mean_pct − ordered_spread_pts (20 pt)`（相对均匀性） |
+| 6 | 最差视野空白面积 | `≤ bare_max_pct = 10 %` |
 
 ICC(1,1)（单因素随机效应，Shrout & Fleiss 形式）按组、把各测点的视野周期按样片分组计算，只对视野数 > 1 的样片有效：
 
@@ -372,13 +376,13 @@ R     = |Σ w_j e^{i·2θ_j}| / Σ w_j
 
 ### 假设、局限与已知怪癖
 
-* **`BAND_NM = (240, 800)` nm 是默认周期带**，对应 515 nm LIPSS 族（`0.5λ–1.5λ`）。现在可按运行覆盖（`band_nm` / `--band-nm LO HI`），650 nm 织构与 HSFL 不必再改源码。自带的合成图（条纹周期 176.8 nm，低于默认带）在默认带下会被报成 `Λ ≈ 530 nm`——提醒使用前先设好周期带。
+* **默认周期带为 240–800 nm。** 用 `band_nm`、`--band-nm LO HI` 或图形界面的周期范围设置，与像素标定分开。分辨良好、功率集中的窄峰若落在带外，标记 `period_status=outside_band`，不取自相关的高阶倍周期。这不是面向所有宽带图像的谐波分类器。
 * **模式与阈值是标定出来的启发式。** `SINGLE_AC_SPLIT = 0.60`、两套 QC 预设与六项批次判据都在 515 nm 系列上调过；其他织构（柱阵列、不同放大倍数）可能需要覆盖 `qc`/`criteria`。
 * **判定窗是物理尺寸（默认 2 µm），但高通是 20 px**，因此被去掉的照明尺度随放大倍数变化（3k 下 0.625 µm，12k 下 156 nm）。
 * **面积分数是栅格类别图的像素占比**；分块重叠时每个像素取最差类别。默认不重叠步长下等于涂色面积，但分块重叠时计数型 `tile_frac_ordered` 会与面积型 `ordered_frac` 不同。
 * **`single`/`mixed` 模式**由视野自相关强度决定，不看文件夹名；`mixed` 被建模为两个正交且**同周期**的族，这对柱阵列是近似。
-* **NaN 传播。** 周期拟合失败的视野在 `period_nm`/`theta_*` 上保留 NaN，仍进入批次统计（`np.nan*` 系列函数），因此只有一个有效视野的组会出现 `period_sd = NaN` 且 CV/θ-SD 判据 `FAIL`（视野不足）。单视野样片的 ICC 返回 NaN。
-* **Markdown 摘要只有中文**，而 CSV/JSON 输出与语言无关；`verdict` 是纯 `PASS`/`FAIL` 字符串。
+* **缺失值。** 各项分别取有效视野，离散度至少需要两个有效视野。数值缺失时 CSV 留空，报告显示 `N/A`。任一必要判据无法计算，总评 `INSUFFICIENT`；仍显示可估判据的结果，包括 `FAIL`。
+* 判据全部可估时，全部通过为 `PASS`，有不通过项为 `FAIL`。这些判据按视野统计，不是样片等权。
 * **`_crop_scalebar` 是相对启发式**：视野底部的暗样品区域可能被（部分）裁掉；较亮的页脚会保留。
 * **缺陷计数**用相对 15×15 灰度开运算的亮颗粒；大面积亮区（污染斑）作为一个大对象只计 1 个，而不是按面积计。
 * `strength`/`prominence` 是相对局部谱中位数的量，不同图像间不可比；只作内部诊断。
@@ -387,10 +391,10 @@ R     = |Σ w_j e^{i·2θ_j}| / Σ w_j
 
 ### 质控与验证
 
-* 内建批次 QC：六项判据 + 每项限值与 PASS/FAIL（`sem_texture_checks.json`、markdown）、重复视野的 ICC(1,1)、逐视野类别图与供人工复核的标注副本（`annotate_folder`）。
+* 内建批次 QC：六项判据 + 每项限值与 PASS/FAIL/N/A（`sem_texture_checks.json`、markdown）、重复视野的 ICC(1,1)、逐视野类别图与供人工复核的标注副本（`annotate_folder`）。
 * 标注 PNG 是给审稿人的目标产物：缺陷区域按 severity 着色但仍能看清 SEM 结构，图内统计框记录 `Λ`、`C` 与面积分数。
-* 验证历史（**2026-11-11 订正**）：6 个 515 nm LIPSS 视野的平均剖面自相关周期为 **362.9 ± 3.3 nm**（CV 0.9 %），两次独立运行一致（本次与 `output/sem_texture_20261103`，该组均为 362.95 nm）；同批图的五种独立取法给出 365–374 nm。旧版"375–395 nm，与 AFM 384.6 nm 吻合"的说法**复现不出来**，已删除：SEM 值比 AFM ZSR 中位低 5.6 %，与文献跨技术差异（5.1 %，Götte 等 2025）同量级，且无法用像素标定解释（已三重核验；要与 AFM 对齐需 33.11 nm/px）。规则度元组的合成验证（光栅/噪声/相位跳变）见 `tests/test_semtexture_regularity.py`。
-* 本文档复现（commit `0e0508e`，Python 3.11、NumPy 2.4/SciPy 1.17）：对单图目录 `data/examples/sem_test` 运行 `run()`，生成 `sem_texture_metrics.csv`、`tiles.csv`、`consistency.csv`、`checks.json` 与 markdown 报告；视野周期为 `530.4 nm`（剖面）对 `673.4 nm`（FFT），`θ = 45.0°`，`C = 0.980`，有序/无序/空白 = 0/100/0 %，64 px（2 µm）分块共 64 个，verdict 为 `FAIL`（单视野 → CV/θ-SD 不可计算；合成 176.8 nm 织构的频带失配如上所述）。该示例同时展示了输出契约与频带局限。
+* 同一输入重复计算反映计算重复性，不等于独立抽样或标定。合成光栅、噪声及相位跳变测试见 `tests/test_semtexture_regularity.py`。
+* 单视野光栅示例（`data/examples/sem_test`，31.25 nm/px）的标称周期为 176.8 nm。默认带宽将它判为带外；用 `--band-nm 100 240` 可测得约 177.3 nm，方向 45°。两次都没有足够的视野估计离散度，批次总评都是 `INSUFFICIENT`。
 
 ### 参考文献
 

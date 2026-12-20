@@ -14,6 +14,7 @@ plot_515_singlegreen.py — 515nm 单绿染总菌计数: 汇总图 + 统计检�
   singlegreen_stats.csv  每组 n/mean/sd + 两两 Mann-Whitney + BH 校正 + 相对 control 变化率
 颜色: 中性灰/蓝/紫 (红绿只用于死活语义, 此处不碰)
 """
+import argparse
 import os
 import numpy as np
 import pandas as pd
@@ -23,22 +24,12 @@ import matplotlib.pyplot as plt
 from matplotlib import font_manager
 from scipy import stats
 
-try:
-    from statsmodels.stats.multitest import multipletests
-    HAVE_SM = True
-except Exception:
-    HAVE_SM = False
+from statsmodels.stats.multitest import multipletests
 
 for fp in [r"C:\Windows\Fonts\msyh.ttc", r"C:\Windows\Fonts\simhei.ttf"]:
     if os.path.exists(fp):
         font_manager.fontManager.addfont(fp)
         break
-
-BASE = (r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - Ruinong Pan_"
-        r"Antibacterial Surfaces\Live_Dead Bacteria Test\LIVE-DEAD_515nm-SYTO9-single-green_20260923")
-OUT = os.path.join(BASE, "imagej_counts")
-RAW = os.path.join(OUT, "singlegreen_raw.csv")
-GEO = os.path.join(OUT, "singlegreen_geometry.csv")
 
 SPECIES = ["E.coli", "S.aureus"]
 SP_LABEL = {"E.coli": "E. coli", "S.aureus": "S. aureus"}
@@ -52,8 +43,24 @@ def stars(p):
     return "***" if p < 0.001 else "**" if p < 0.01 else "*" if p < 0.05 else "ns"
 
 
+def contrasts(means):
+    """Report change and anti-adhesion separately, with opposite signs."""
+    control = means['mean_control']
+    result = {}
+    for surface in ('LIPSS', 'Nanopillar'):
+        change = (100 * (means['mean_' + surface] - control) / control
+                  if np.isfinite(control) and control > 0 else np.nan)
+        result[f'change_{surface}_pct'] = change
+        result[f'antiadhesion_{surface}_pct'] = -change
+    return result
+
+
 def main():
-    df = pd.read_csv(RAW, encoding="utf-8-sig")
+    parser = argparse.ArgumentParser(description='Rebuild figures from an existing single-green table.')
+    parser.add_argument('--folder', required=True, help='Working folder with the input CSVs')
+    folder = parser.parse_args().folder
+    geometry = os.path.join(folder, "singlegreen_geometry.csv")
+    df = pd.read_csv(os.path.join(folder, "singlegreen_raw.csv"), encoding="utf-8-sig")
     excluded = df["excluded"].fillna(False).astype(bool)
     clean = df[~excluded].copy()
     print(f"读入 {len(df)} 视野, 剔除饱和图 {int(excluded.sum())} → 干净 {len(clean)} 视野")
@@ -79,17 +86,14 @@ def main():
             d["p_control_vs_LIPSS"] = pv(g["c"], g["1"])
             d["p_control_vs_Nanopillar"] = pv(g["c"], g["2"])
             d["p_LIPSS_vs_Nanopillar"] = pv(g["1"], g["2"])
-            d["reduction_LIPSS_pct"] = ((d["mean_LIPSS"] - d["mean_control"]) / d["mean_control"] * 100
-                                        if d["mean_control"] else np.nan)
-            d["reduction_Nanopillar_pct"] = ((d["mean_Nanopillar"] - d["mean_control"]) / d["mean_control"] * 100
-                                             if d["mean_control"] else np.nan)
+            d.update(contrasts(d))
             rows.append({"species": sp, "time": t, **d})
     stat_df = pd.DataFrame(rows)
 
     pcols = ["p_control_vs_LIPSS", "p_control_vs_Nanopillar", "p_LIPSS_vs_Nanopillar"]
     flat = stat_df[pcols].values.ravel()
     mask = ~np.isnan(flat)
-    if HAVE_SM and mask.any():
+    if mask.any():
         adj = np.full_like(flat, np.nan, dtype=float)
         adj[mask] = multipletests(flat[mask], method="fdr_bh")[1]
         adj = adj.reshape(stat_df[pcols].shape)
@@ -97,10 +101,10 @@ def main():
             stat_df[c + "_BH"] = adj[:, j]
     else:
         for c in pcols:
-            stat_df[c + "_BH"] = stat_df[c]
-    stat_df.to_csv(os.path.join(OUT, "singlegreen_stats.csv"), index=False, encoding="utf-8-sig")
+            stat_df[c + "_BH"] = np.nan
+    stat_df.to_csv(os.path.join(folder, "singlegreen_stats.csv"), index=False, encoding="utf-8-sig")
     print("\n统计表 (BH 校正):")
-    print(stat_df[["species", "time", "reduction_LIPSS_pct", "reduction_Nanopillar_pct",
+    print(stat_df[["species", "time", "change_LIPSS_pct", "change_Nanopillar_pct",
                    "p_control_vs_LIPSS_BH", "p_control_vs_Nanopillar_BH"]].round(3).to_string(index=False))
 
     # ---------- Fig 1: 按区域 ----------
@@ -151,7 +155,7 @@ def main():
                   loc=("upper right" if sp == "E.coli" else "upper left"))
         ax.ticklabel_format(style="sci", scilimits=(0, 0), axis="y")
     fig.tight_layout(h_pad=3.0)
-    p1 = os.path.join(OUT, "singlegreen_by_region.png")
+    p1 = os.path.join(folder, "singlegreen_by_region.png")
     fig.savefig(p1, dpi=200, bbox_inches="tight")
     plt.close(fig)
     print("已保存:", p1)
@@ -166,7 +170,7 @@ def main():
         for j, (lab, col, pcol) in enumerate((
                 ("LIPSS", "#4C72B0", "p_control_vs_LIPSS_BH"),
                 ("Nanopillar", "#8172B3", "p_control_vs_Nanopillar_BH"))):
-            vals = [st.loc[t, f"reduction_{lab}_pct"] for t in TIMES]
+            vals = [st.loc[t, f"change_{lab}_pct"] for t in TIMES]
             ps = [st.loc[t, pcol] for t in TIMES]
             pos = x + (j - 0.5) * width
             ax.bar(pos, vals, width=width, color=col, edgecolor="black", linewidth=0.7, label=lab)
@@ -195,14 +199,14 @@ def main():
                  "(negative = fewer attached bacteria)\nrepeat 1 · BH-adjusted Mann-Whitney: * p<0.05, ** p<0.01",
                  fontsize=10.5, fontweight="bold")
     fig.tight_layout(rect=(0, 0, 1, 0.94))
-    p2 = os.path.join(OUT, "singlegreen_reduction_vs_control.png")
+    p2 = os.path.join(folder, "singlegreen_reduction_vs_control.png")
     fig.savefig(p2, dpi=200, bbox_inches="tight")
     plt.close(fig)
     print("已保存:", p2)
 
     # ---------- Fig 3: 融合度诊断 ----------
-    if os.path.exists(GEO):
-        geo = pd.read_csv(GEO, encoding="utf-8-sig")
+    if os.path.exists(geometry):
+        geo = pd.read_csv(geometry, encoding="utf-8-sig")
         fig, axes = plt.subplots(2, 1, figsize=(7.4, 7.4))
         for ax, sp in zip(axes, SPECIES):
             width = 0.24
@@ -225,7 +229,7 @@ def main():
             ax.spines["right"].set_visible(False)
             ax.legend(frameon=False, fontsize=9, loc="upper left")
         fig.tight_layout(h_pad=2.2)
-        p3 = os.path.join(OUT, "singlegreen_merge_diagnostic.png")
+        p3 = os.path.join(folder, "singlegreen_merge_diagnostic.png")
         fig.savefig(p3, dpi=200, bbox_inches="tight")
         plt.close(fig)
         print("已保存:", p3)

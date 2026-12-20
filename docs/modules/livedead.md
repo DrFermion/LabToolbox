@@ -1,5 +1,9 @@
 # livedead — LIVE/DEAD viability statistics / LIVE/DEAD 存活率统计
 
+> **Current source / 当前源码** — [Analysis contracts, changes and migration / 计算口径与迁移](../analysis-contracts.md).
+> This page also records historical behaviour. Where a baseline example differs, the migration notes apply. 本页保留历史基线；与当前实现不同处以迁移说明为准。
+> The active model uses repeat-level percentages and Type III sum contrasts. Bars are pooled; dots are units, not error bars. 当前图为合并比例与观测点，检验按重复汇总、采用和为零的对比；旧版逐行检验、SEM 和下划线键仅指下文基线。
+
 > [← Module index](README.md) · [English](#english) · [中文](#中文)
 
 ## English

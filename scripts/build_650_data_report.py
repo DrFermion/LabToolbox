@@ -10,14 +10,14 @@ Usage
   python build_650_data_report.py --figdir <figs> \
       --rep "repeat 1=<imagej_counts>" --rep "repeat 2=<imagej_counts_repeat2>" \
       --rep "repeat 3=<imagej_counts_repeat3>" \
-      --exclusions <figs>/650nm_exclusions_20261029.csv \
-      --out "F:/.../650nm_LIVE-DEAD_repeats1-3_data_report_20261029.pdf"
+      --exclusions <figs>/650nm_exclusions_<date>.csv \
+      --out "reports/data_report.pdf"
 """
 from __future__ import annotations
 
 import argparse
+from datetime import date
 import os
-import shutil
 
 import numpy as np
 import pandas as pd
@@ -26,7 +26,15 @@ from docx.shared import Pt, Cm, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from scipy import stats
 
-SCRATCH = 'C:/Users/PC/AppData/Local/hermes/cache/scratch'
+if __package__:
+    from .repeat_reporting import (check_exclusions, evidence_label, exclusion_path, paired_fields,
+                                   repeat_dirs, repeat_summary, save_report, validate_keys,
+                                   validate_sources, validate_table)
+else:
+    from repeat_reporting import (check_exclusions, evidence_label, exclusion_path, paired_fields,
+                                  repeat_dirs, repeat_summary, save_report, validate_keys,
+                                  validate_sources, validate_table)
+
 TIMES = ['3h', '5h', '7h', '24h']
 AREAS = ['c', '1', '2']
 AREA_LABEL = {'c': 'Control', '1': 'LIPSS', '2': 'Nanopillar'}
@@ -50,9 +58,10 @@ def add_note(doc, text):
 def add_figure(doc, path, width_cm, caption):
     if os.path.isfile(path):
         doc.add_picture(path, width=Cm(width_cm))
+        doc.paragraphs[-1].paragraph_format.keep_with_next = True
         doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
     else:
-        doc.add_paragraph('[missing figure: %s]' % os.path.basename(path))
+        raise FileNotFoundError(path)
     add_note(doc, caption)
 
 
@@ -84,24 +93,11 @@ def fmt_p(p):
     return '%.3f' % p
 
 
-def sign(x):
-    if not np.isfinite(x) or abs(x) <= 5:
-        return '0'
-    return '+' if x > 0 else '-'
-
-
 def load_counts(dirpath, sp):
     p = os.path.join(dirpath, SP_DIR[sp], 'livedead_raw_counts.csv')
     if not os.path.isfile(p):
         return None
-    df = pd.read_csv(p, encoding='utf-8-sig')
-    df = df[df.area != '3'].copy()
-    df['live'] = pd.to_numeric(df['live'], errors='coerce')
-    df['dead'] = pd.to_numeric(df['dead'], errors='coerce')
-    df['total'] = df['live'].fillna(0) + df['dead'].fillna(0)
-    df['area'] = df['area'].astype(str)
-    df['time'] = df['time'].astype(str)
-    return df
+    return paired_fields(p)
 
 
 def welch(raw, t, area, col='total'):
@@ -120,26 +116,34 @@ def main():
     ap.add_argument('--rep', action='append', default=[])
     ap.add_argument('--exclusions', default='')
     ap.add_argument('--out', default='')
-    ap.add_argument('--date', default='20261029')
+    ap.add_argument('--minpx', type=int, default=3)
+    ap.add_argument('--date', default=date.today().strftime('%Y%m%d'))
+    ap.add_argument('--no-pdf', action='store_true', help='Write DOCX without launching Word')
     a = ap.parse_args()
+    if not 0 < a.minpx <= 500:
+        ap.error('minpx must be between 1 and 500')
     fig = a.figdir
-    labels = [x.split('=', 1)[0].strip() for x in a.rep]
-    dirs = {x.split('=', 1)[0].strip(): x.split('=', 1)[1].strip() for x in a.rep}
+    dirs = repeat_dirs(a.rep)
+    labels = list(dirs)
+    validate_sources(dirs.values(), a.minpx, a.exclusions)
+    if os.path.isfile(os.path.join(fig, '650nm_control_inference.csv')):
+        raise ValueError('Use measured controls, not an inferred-control export')
 
     R = {lb: pd.read_csv(os.path.join(fig, '650nm_livedead_%s_summary.csv'
                                       % lb.replace(' ', '')), encoding='utf-8-sig')
          for lb in labels}
-    CB = pd.read_csv(os.path.join(fig, '650nm_livedead_combined_summary.csv'), encoding='utf-8-sig')
+    for density in R.values():
+        validate_keys(density)
+        density['area'] = density['area'].astype(str)
     AA = pd.read_csv(os.path.join(fig, '650nm_livedead_perrepeat_aa.csv'), encoding='utf-8-sig')
     AA['area'] = AA['area'].astype(str)
-    for d in (CB,):
-        d['area'] = d['area'].astype(str)
-    for d in R.values():
-        d['area'] = d['area'].astype(str)
-    excl_path = a.exclusions or os.path.join(fig, '650nm_exclusions_%s.csv' % a.date)
+    validate_table(AA, labels)
+    excl_path = exclusion_path(fig, a.exclusions, a.date)
     EX = (pd.read_csv(excl_path, encoding='utf-8-sig') if os.path.isfile(excl_path)
           else pd.DataFrame(columns=['level', 'repeat', 'species', 'time', 'area', 'issue',
                                      'detail', 'evidence']))
+    EX = EX[EX['repeat'].isin(labels)].copy()
+    check_exclusions(AA, EX, labels)
     raws = {lb: {sp: load_counts(dirs[lb], sp) for sp in ('E. coli', 'S. aureus')}
             for lb in labels}
 
@@ -156,15 +160,6 @@ def main():
         v = g[col].iloc[0]
         return float(v) if np.isfinite(v) else np.nan
 
-    def pooled(sp, t, ar, live=False):
-        g = AA[(AA.species == sp) & (AA.time == t) & (AA.area == ar)]
-        if not len(g):
-            return np.nan, np.nan, 0
-        v = float(g['aa_live' if live else 'aa'].iloc[0])
-        sd = float(g['aa_live_sd' if live else 'aa_sd'].iloc[0])
-        n = int(g['n_aa'].iloc[0])
-        return v, sd, n
-
     doc = Document()
     doc.styles['Normal'].font.name = 'Calibri'
     doc.styles['Normal'].font.size = Pt(10.5)
@@ -180,15 +175,10 @@ def main():
     add_bullets(doc, [
         'Coupon: one 650 nm textured stainless-steel coupon per condition per batch, three areas '
         'per coupon - c = untreated control, 1 = LIPSS, 2 = nanopillar.',
-        'Four coupons rotate through the four incubation points, one place per batch: batch 1 = '
-        '1,2,3,4; batch 2 = 2,3,4,1; batch 3 = 3,4,1,2 (coupon identity per incubation point).',
-        'Organisms: E. coli, S. aureus. Incubation points: 3, 5, 7, 24 h. Five fields per area '
-        'and incubation point, each imaged in a green (live) and a red (dead) channel. One batch '
-        '= 8 folders x 30 images = 240 images.',
-        'Counting: ImageJ 1.54 headless, adaptive threshold (histogram background mode + 40), '
-        'Analyze Particles size 3-500 px, 40x field area 46 946.10 um2.',
-        'Density = count / 46 946.10 um2 x 1e8 cells/cm2. Viability = pooled live / (live + dead) '
-        'over the fields of a condition. Anti-adhesion AA = (N_control - N_surface) / N_control x '
+        'ImageJ object-size interval: %d-500 px. Densities use the recorded 40x field '
+        'area of 46 946.10 µm². The pixel calibration is provisional.' % a.minpx,
+        'Viability = pooled live / (live + dead) '
+        'over the fields of a condition. Anti-adhesion AA = (control count - treated count) / N_control x '
         '100, computed for total cells (live + dead) and for live cells separately, against the '
         'control of the same batch and incubation point.',
         'Per-batch AA carries a delta-method SD propagated from the field means. Pooled AA = '
@@ -196,7 +186,7 @@ def main():
         'when at least two batches contribute). No value is borrowed or estimated across batches: '
         'an excluded point is not replaced, and every pooled number is a mean of measurements '
         'with their own controls.',
-        'Welch t-test (control vs treated, n = 5 fields per batch), uncorrected; p values are '
+        'Welch t-test (control vs treated, available fields per batch), uncorrected; p values are '
         'reported per batch.',
     ])
 
@@ -217,21 +207,15 @@ def main():
                          'whole incubation point' if not area else AREA_LABEL.get(area, area),
                          r['issue']])
             reasons.append('%s, %s, %s: %s (%s)'
-                           % (r['repeat'], r['time'], r['species'], r['detail'], r['evidence']))
+                           % (r['repeat'], r['time'], r['species'], r['detail'], evidence_label(r['evidence'])))
         grid_table(doc, ['Batch', 'Incubation point', 'Organism', 'Area', 'Issue'], rows,
                    caption='Table 1 - data points removed from the dataset.')
         add_bullets(doc, reasons)
         add_bullets(doc, [
-            'Rule order: reported experimental problems remove a point outright; then an '
-            'objective screen for repeat-level AA outliers (a batch is flagged only when the '
-            'other two agree within 25 percentage points and the flagged one lies more than 100 '
-            'percentage points from their mean; with two disagreeing batches nothing is removed); '
-            'then a field-level screen (>3x the median of the other four fields), which flagged '
-            'four fields - all retained, because their objects are single cells of normal size '
-            '(no >500 px objects) and removing them would change the group mean.',
-            '%d of the %d condition groups are removed, i.e. %d of the %d AA values are absent. '
-            'Where the control itself is removed (batch 2, S. aureus 7 h and 24 h) no AA exists '
-            'for that incubation point; the affected slots are drawn as excluded in the figures.'
+            'The registry distinguishes acquisition or control problems from observations '
+            'flagged by a screen on the response.',
+            '%d of the %d condition groups are removed; %d of the %d AA values are absent. '
+            'Where the control was removed, no AA is reported for that comparison.'
             % (n_grp, 2 * 4 * 3 * len(labels), n_aa, 2 * 4 * 2 * len(labels)),
         ])
     else:
@@ -258,7 +242,7 @@ def main():
                    'values, grey x = values removed from the dataset.'
                    % (k, ', '.join(labels)))
         else:
-            cap = ('Figure %d. %s: left = live (green) + dead (red) density of the 5 fields, %% '
+            cap = ('Figure %d. %s: left = live (green) + dead (red) density of the available fields, %% '
                    'over the bar = pooled viability; right = anti-adhesion of total (solid) and '
                    'live (pale) cells, error bars = delta-method SD of the field means.'
                    % (k, lb))
@@ -295,7 +279,7 @@ def main():
             rows.append(row)
         grid_table(doc, hdr, rows,
                    caption='Table 4.%d - %s: total cells (live + dead), x1e5 cells/cm2; "-" = '
-                   'excluded.' % (1 if sp == 'E. coli' else 2, sp), fontsize=8)
+                   'excluded.' % (1 if sp == 'E. coli' else 3, sp), fontsize=8)
 
         rows = []
         for t in TIMES:
@@ -307,7 +291,7 @@ def main():
             rows.append(row)
         grid_table(doc, hdr, rows,
                    caption='Table 4.%d - %s: pooled viability, live / (live + dead); "-" = '
-                   'excluded.' % (3 if sp == 'E. coli' else 4, sp), fontsize=8)
+                   'excluded.' % (2 if sp == 'E. coli' else 4, sp), fontsize=8)
 
     for live, tag, num in ((False, 'total cells', 5), (True, 'live cells', 6)):
         rows = []
@@ -315,14 +299,7 @@ def main():
             for ar, nm in (('1', 'LIPSS'), ('2', 'Nanopillar')):
                 for t in TIMES:
                     vals = [aav(sp, t, ar, lb, live=live) for lb in labels]
-                    mv, sdv, n = pooled(sp, t, ar, live=live)
-                    sg = {sign(v) for v in vals if np.isfinite(v)} - {'0'}
-                    if n == 0:
-                        desc = '-'
-                    elif n < 2:
-                        desc = 'n.a. (n = %d)' % n
-                    else:
-                        desc = 'same sign' if len(sg) <= 1 else 'signs differ'
+                    n, mv, sdv, desc = repeat_summary(vals)
                     rows.append([sp, t.replace('h', ' h'), nm]
                                 + ['-' if not np.isfinite(v) else '%+.0f%%' % v for v in vals]
                                 + ['-' if not np.isfinite(mv) else '%+.0f%%' % mv,
@@ -331,95 +308,32 @@ def main():
         grid_table(doc, ['Organism', 'Time', 'Area'] + labels + ['mean', 'SD', 'n', 'signs'],
                    rows, caption='Table 4.%d - anti-adhesion on %s, per batch and pooled. '
                    '"-" = excluded; n = batches contributing; "signs" compares the sign of the '
-                   'per-batch values using |AA| > 5 %% as a threshold (arithmetic description of '
-                   'the numbers, not a test).' % (num, tag))
+                   'unrounded values. Consistent requires at least two values, all above +5 %% or '
+                   'all below -5 %%. Opposite denotes values on both sides of the neutral interval; '
+                   'a neutral value alone is not a reversal.' % (num, tag))
 
     rows = []
     for sp in ('E. coli', 'S. aureus'):
         for ar, nm in (('1', 'LIPSS'), ('2', 'Nanopillar')):
             for t in TIMES:
-                ps = [welch(raws[lb].get(sp), t, ar) for lb in labels]
-                mv, sdv, n = pooled(sp, t, ar)
+                ps = [welch(raws[lb].get(sp), t, ar) if np.isfinite(aav(sp, t, ar, lb))
+                      else np.nan for lb in labels]
+                mv = repeat_summary(aav(sp, t, ar, lb) for lb in labels).mean
                 rows.append([sp, t.replace('h', ' h'), nm] + [fmt_p(p) for p in ps]
                             + ['-' if not np.isfinite(mv) else '%+.0f%%' % mv])
     grid_table(doc, ['Organism', 'Time', 'Area'] + ['p %s' % lb for lb in labels] + ['AA mean'],
                rows, caption='Table 4.7 - Welch t-test on total cells, control vs treated, per '
-               'batch (uncorrected, n = 5 fields).', fontsize=7.5)
+               'batch (uncorrected, fields within a single repeat).', fontsize=7.5)
 
     # ---------------------------------------------------------------- 5. data facts
-    doc.add_heading('5. Dataset facts', level=1)
-    facts = ['Per batch: 240 images, 24 condition groups of 5 fields each. Groups with fewer than '
-             '5 fields after exclusion: %d.' % int(
-                 sum(1 for sp in ('E. coli', 'S. aureus') for t in TIMES for ar in AREAS
-                     if 0 < (rv(labels[0], sp, t, ar, 'n') if np.isfinite(
-                         rv(labels[0], sp, t, ar, 'n')) else 0) < 5))]
-    for sp in ('E. coli', 'S. aureus'):
-        ctrl = {lb: [rv(lb, sp, t, 'c', 'total_cm2') for t in TIMES] for lb in labels}
-        lo = min(v for lab in ctrl.values() for v in lab if np.isfinite(v))
-        hi = max(v for lab in ctrl.values() for v in lab if np.isfinite(v))
-        ratios = []
-        for t in TIMES:
-            v = [rv(lb, sp, t, 'c', 'total_cm2') for lb in labels]
-            v = [x for x in v if np.isfinite(x) and x > 0]
-            if len(v) > 1:
-                ratios.append(max(v) / min(v))
-        facts.append('%s, control area: total density range %.1f-%.1f x1e5 cells/cm2 across all '
-                     'batches and incubation points; largest between-batch ratio for one '
-                     'incubation point %.2fx.' % (sp, lo / 1e5, hi / 1e5, max(ratios) if ratios else np.nan))
-    add_bullets(doc, facts)
+    doc.add_heading('5. Measurement basis', level=1)
     add_bullets(doc, [
-        'Imaging format: batch 1 stored the green and red channels as separate single-channel '
-        'images; batches 2 and 3 store both channels in each file (green in channel 1, red in '
-        'channel 0, with crosstalk of the order of 1 % of the pixels in the non-target channel). '
-        'The counting macro reads only the named channel.',
-        'Objects larger than 500 px are excluded by the size filter, so a field containing merged '
-        'clusters is counted as the number of objects in the 3-500 px window.',
-        'Exposure metadata is not present in the TIFF files, so exposure time per image cannot be '
-        'reported.',
+        'Fields are subsamples of a coupon. Each available repeat contributes one value '
+        'with equal weight. Counts refer to objects in the selected size interval; merged '
+        'objects can reduce the count relative to the number of attached cells.',
     ])
 
-    # ---------------------------------------------------------------- 6. provenance
-    doc.add_heading('6. Provenance', level=1)
-    add_bullets(doc, [
-        'Raw images: Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014/<species>/<batch>/<incubation>/ '
-        '(240 images per batch).',
-        'Counts: imagej_counts*/<species>/livedead_raw_counts.csv (one table per batch).',
-        'Figures, summary CSVs, exclusion registry: E:\\LabToolbox\\output\\650_repeat3_%s\\figs.'
-        % a.date,
-        'Scripts: recount_650_repeat2_imagej.py (counting), plot_650_multirepeat.py (figures), '
-        'build_650_exclusion_registry.py (exclusions), build_650_data_report.py (this report). '
-        'Repository github.com/DrFermion/LabToolbox.',
-    ])
-
-    docx_path = os.path.join(SCRATCH, '650nm_data_report_%s.docx' % a.date)
-    pdf_path = a.out or os.path.join(SCRATCH, '650nm_data_report_%s.pdf' % a.date)
-    doc.save(docx_path)
-    print('docx saved:', docx_path)
-    try:
-        import win32com.client
-        word = win32com.client.Dispatch('Word.Application')
-        word.Visible = False
-        try:
-            d = word.Documents.Open(os.path.abspath(docx_path))
-            d.SaveAs(os.path.abspath(pdf_path), FileFormat=17)
-            d.Close(False)
-        finally:
-            word.Quit()
-        print('pdf saved:', pdf_path, os.path.getsize(pdf_path), 'bytes')
-        try:
-            from pypdf import PdfReader
-            rd = PdfReader(pdf_path)
-            txt = ''.join((pg.extract_text() or '') for pg in rd.pages)
-            print('pages:', len(rd.pages), '| chars:', len(txt), '| has Table 4.7:',
-                  'Table 4.7' in txt)
-        except Exception as e:
-            print('pdf check skipped:', e)
-    except Exception as e:
-        print('Word COM export failed:', e)
-    dst = os.path.join(fig, os.path.basename(docx_path))
-    if os.path.abspath(dst) != os.path.abspath(docx_path):
-        shutil.copy2(docx_path, dst)
-        print('copied ->', dst)
+    save_report(doc, fig, '650nm_data_report_%s.docx' % a.date, a)
 
 
 if __name__ == '__main__':

@@ -81,6 +81,7 @@ TRANSLATIONS = {
     "像素尺寸 nm（空=自动）": "Pixel size nm (blank = auto)",
     "分块边长 (px)": "Tile edge (px)",
     "判定窗边长 (µm)": "Window edge (µm)",
+    "周期范围 nm（下限 上限，默认 240 800）": "Period range, nm (low high, default 240 800)",
     "🚀 运行一致性分析": "🚀 Run consistency analysis",
     # 细胞计数引擎选择 (第 6 标签页)
     "计数引擎": "Counting engine",

@@ -7,7 +7,8 @@ Checks performed:
   * bundled native Java JRE:   Windows jre/bin/java.exe, macOS jre/Contents/Home/bin/java
   * read-only counting macro:  <bundle>/scripts/imagej/count_livedead.ijm
   * third-party notices:       imagej/NOTICE.txt, imagej/LICENSE-OpenJDK.txt, imagej/LICENSE-ImageJ.txt
-  * igor module collected by PyInstaller (needed for .ibw AFM files); best effort
+  * igor2.binarywave and xlrd modules collected by PyInstaller
+  * frozen executable evaluates scipy.stats distributions without opening the GUI
   * bundled java executes and reports the expected os.arch (x86_64 / aarch64 / amd64)
   * macOS only: Info.plist CFBundleShortVersionString/CFBundleVersion match the release version
 
@@ -41,6 +42,13 @@ JAVA_LAYOUT = {
 
 failures: list[str] = []
 notes: list[str] = []
+
+
+def license_text(files):
+    """Require an actual non-empty licence, not a module or a METADATA stub."""
+    valid = {"license", "license.txt", "license.md", "license.rst"}
+    return next((f for f in files if f.name.casefold() in valid
+                 and f.is_file() and f.stat().st_size > 0), None)
 
 
 def check(ok: bool, message: str) -> bool:
@@ -111,27 +119,17 @@ def sha256(path: Path) -> str:
 
 
 def check_igor(exe: Path) -> None:
-    """Best-effort: confirm the igor package was collected into the PyInstaller archive."""
+    """An unreadable archive or a package stub cannot validate file-reader support."""
     try:
-        from PyInstaller.archive.readers import CArchiveReader  # type: ignore
-
+        from PyInstaller.archive.readers import CArchiveReader
         archive = CArchiveReader(str(exe))
-        toc = archive.toc
-        pyz_name = next((str(n) for n in toc if str(n).endswith(".pyz")), None)
-        if pyz_name is None:
-            notes.append("igor check skipped: no embedded .pyz found in executable TOC")
-            return
-        try:
-            pyz = archive.open_embedded_archive(pyz_name)
-        except AttributeError:  # older/newer PyInstaller API
-            pyz = archive.open_embedded_archive(pyz_name)  # pragma: no cover
-        names = list(pyz.toc.keys())
-        has = any(n == "igor" or n.startswith("igor.") for n in names)
-        check(has, "igor package collected (needed for Bruker .ibw import)")
-        if not has and names:
-            notes.append(f"pyz has {len(names)} modules; igor missing")
-    except Exception as exc:  # noqa: BLE001 - verification is best effort
-        notes.append(f"igor check skipped ({type(exc).__name__}: {exc})")
+        pyz_name = next(n for n in archive.toc if str(n).endswith(".pyz"))
+        names = archive.open_embedded_archive(pyz_name).toc
+    except Exception as exc:
+        check(False, f"Cannot inspect embedded Python archive: {type(exc).__name__}: {exc}")
+        return
+    for name in ("igor2.binarywave", "xlrd"):
+        check(name in names, f"collected reader: {name}")
 
 
 def check_bundled_java(java: Path, platform: str) -> None:
@@ -181,6 +179,8 @@ def main(argv=None) -> int:
     parser.add_argument("--version", default=os.environ.get("APP_VERSION", ""),
                         help="expected release version (default: APP_VERSION env or pyproject)")
     args = parser.parse_args(argv)
+    failures.clear()
+    notes.clear()
 
     platform = detect_platform() if args.platform == "auto" else args.platform
     expected_version = args.version.strip() or pyproject_version()
@@ -222,16 +222,29 @@ def main(argv=None) -> int:
     # ---- read-only counting macro -----------------------------------------
     macro = data_root / "scripts" / "imagej" / "count_livedead.ijm"
     check(macro.is_file(), f"read-only ImageJ counting macro ({macro.relative_to(data_root)})")
-    for rel in ("third_party/COPYING", "third_party/COPYING.LESSER"):
-        check((data_root / rel).is_file(), f"bundled igor LGPL license text ({rel})")
+    source_macro = ROOT / "scripts" / "imagej" / macro.name
+    if macro.is_file() and source_macro.is_file():
+        check(sha256(macro) == sha256(source_macro), "bundled macro matches source")
+    stamp = data_root / "app-version.txt"
+    check(stamp.is_file() and stamp.read_text(encoding="utf-8").strip() == expected_version.lstrip("v"),
+          f"runtime version matches {expected_version}")
+    for package in ("igor2", "xlrd"):
+        folder = data_root / "third_party" / package
+        check(license_text(folder.glob("*")) is not None, f"{package} license text")
     check((data_root / "THIRD_PARTY_NOTICES.md").is_file(), "bundled THIRD_PARTY_NOTICES.md")
 
     # ---- example data (GUI "open example" buttons) ------------------------
-    check((data_root / "examples").is_dir(), "example tables bundled (examples/)")
+    for sample in ("example_growth_curve.xlsx", "example_livedead.xlsx"):
+        check((data_root / "examples" / sample).is_file(), f"example table: {sample}")
     check((data_root / "data" / "examples").is_dir(), "CLI example data bundled (data/examples/)")
 
-    # ---- igor (.ibw) ------------------------------------------------------
+    # ---- igor2 (.ibw) ------------------------------------------------------
     check_igor(exe)
+    try:
+        proc = subprocess.run([str(exe), "--check-scipy"], timeout=90)
+        check(proc.returncode == 0, "frozen SciPy CDF and survival functions")
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        check(False, f"Cannot run frozen SciPy check: {exc}")
 
     # ---- platform metadata ------------------------------------------------
     if platform != "windows":
@@ -249,7 +262,7 @@ def main(argv=None) -> int:
     if failures:
         print(f"\nVERIFY FAILED ({len(failures)} check(s))")
         return 1
-    print("\nVERIFY OK: bundle is self-contained (ImageJ + native JRE + macro + igor).")
+    print("\nVERIFY OK: bundle is self-contained (ImageJ + native JRE + macro + file readers).")
     return 0
 
 

@@ -8,7 +8,7 @@ runtime payloads are bundled inside the app itself:
 | Bundled location | Files |
 |---|---|
 | `imagej/` (Windows: `_internal/imagej/`, macOS: `Contents/Frameworks/imagej/`) | `LICENSE-ImageJ.txt`, `LICENSE-OpenJDK.txt`, `NOTICE-OpenJDK.txt`, `NOTICE.txt`, `JRE-release.txt` |
-| `third_party/` | `COPYING` (GPL-3.0), `COPYING.LESSER` (LGPL-3.0) — license texts for the `igor` package |
+| `third_party/` | `igor2/LICENSE` (LGPL-3.0+) and `xlrd/LICENSE` (BSD), copied from the installed wheels (the original text extension, if any, is retained) |
 
 No bundled third-party component was modified; the only normalization is that
 ImageJ's `ij.jar` and a separately downloaded Java runtime are placed together in
@@ -51,18 +51,14 @@ ImageJ's `ij.jar` and a separately downloaded Java runtime are placed together i
   official ImageJ macOS zip is x86_64-only and would not run natively on Apple
   Silicon.
 
-### `igor` 0.3 — Bruker `.ibw` reader (Python)
+### `igor2` — Igor binary wave (`.ibw`) reader
 
-- Upstream: <https://github.com/wking/igor> (installed by the build from
-  `git+https://github.com/wking/igor`; the PyPI package named `igor` is unrelated
-  and empty — do not use it).
+- Source: <https://github.com/AFM-analysis/igor2>, distributed unmodified.
 - License: GNU Lesser General Public License, version 3 or later (LGPL-3.0+).
-  License texts are bundled at `third_party/COPYING` and
-  `third_party/COPYING.LESSER`.
-- Bundled unmodified as pure Python. Because it is distributed as source-level
-  Python inside the application, users may replace it with a modified version
-  (the files live inside the installed app directory); sources are available at
-  the upstream URL.
+  The wheel's license text is in `third_party/igor2/LICENSE`; the accompanying
+  GPL terms are at <https://www.gnu.org/licenses/gpl-3.0.html>.
+- To select another compatible reader build, install it in the build environment
+  and rebuild the application from `labtoolbox.spec`.
 
 ## Python dependencies (bundled into the application)
 
@@ -89,7 +85,8 @@ installed distributions:
 | python-dateutil | Apache-2.0 / BSD-3-Clause | <https://dateutil.readthedocs.io/> |
 | tzdata | Apache-2.0 | <https://github.com/python/tzdata> |
 | certifi | MPL-2.0 | <https://certifi.io/> |
-| igor | LGPL-3.0+ | see above |
+| igor2 | LGPL-3.0+ | see above |
+| xlrd | BSD | <https://github.com/python-excel/xlrd> |
 
 Full license texts for the Python packages are available from each upstream
 project and from the packages' metadata (PyPI / GitHub).

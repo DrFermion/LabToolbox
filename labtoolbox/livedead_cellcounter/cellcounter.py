@@ -20,10 +20,10 @@ LIVE/DEAD 荧光显微镜细胞计数模块 (LiveDeadCellCounter)
   number:  同区域内采样编号
 
 输出:
-  - 汇总表 (活菌/死菌/总数/死亡率/标准差, 所有 Control 合并)
-  - 柱状图 (Control/Area1/Area2... 分组 + ANOVA 标注)
-  - 统计分析表 (双因素 ANOVA + 逐时间点 Tukey)
+  - 完整视野的分层描述统计及总数标准差
+  - 以每组、每个时间点的重复均值为单位的双因素 ANOVA（设计可估计时）
 """
+import csv
 import glob
 import os
 import re
@@ -59,12 +59,14 @@ except Exception:  # noqa: BLE001 - 字体只影响图注显示, 不能阻塞计
 # Contents/Resources|Frameworks. 环境变量 LABTOOLBOX_IMAGEJ_DIR 可覆盖 (指向含
 # ij.jar 的 ImageJ 目录, 或指向含 imagej/ 的 bundle 根).
 
-# 旧版源码安装候选 (2026-10: F: 已搬到 E:; 依次探测, 兼容再次搬家)
-IMAGEJ_CANDIDATES = [r"E:/ImageJ/ImageJ", r"F:/ImageJ/ImageJ", r"C:/Users/PC/Downloads/ImageJ"]
-
 # 本模块所在仓库根: labtoolbox/livedead_cellcounter/cellcounter.py → 上三级.
 # 打包后 __file__ 在 _MEIPASS 内, 该路径自然等于 bundle 根, 不会指回构建机.
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+# 兼容与源码同盘的旧安装；其他位置由 LABTOOLBOX_IMAGEJ_DIR 明确指定。
+_DRIVE = os.path.splitdrive(_REPO_ROOT)[0]
+IMAGEJ_CANDIDATES = ([os.path.join(_DRIVE + os.sep, "ImageJ", "ImageJ")]
+                     if os.name == "nt" and len(_DRIVE) == 2 else [])
 
 _MACRO_NAME = "count_livedead.ijm"
 
@@ -155,8 +157,9 @@ def find_imagej():
     searched = imagej_dir_candidates()
     for d in searched:
         jar = find_imagej_jar(d)
-        if jar:
-            return {"dir": d, "jar": jar, "java": find_java(d), "searched": searched}
+        java = find_java(d) if jar else None
+        if java:
+            return {"dir": d, "jar": jar, "java": java, "searched": searched}
     return {"dir": None, "jar": None, "java": None, "searched": searched}
 
 
@@ -183,6 +186,7 @@ def _macro_candidates(imagej_dir=None):
     out += [os.path.join(_REPO_ROOT, "scripts", "imagej", _MACRO_NAME),
             os.path.join(_REPO_ROOT, "imagej", "macros", _MACRO_NAME),
             os.path.join(_REPO_ROOT, "vendor", "imagej", "macros", _MACRO_NAME)]
+    out.append(os.path.join(sys.prefix, "share", "labtoolbox", "imagej", _MACRO_NAME))
     if imagej_dir:
         out.append(os.path.join(imagej_dir, "macros", _MACRO_NAME))
     out += [os.path.join(c, "macros", _MACRO_NAME) for c in IMAGEJ_CANDIDATES]
@@ -205,7 +209,7 @@ def imagej_status():
     """GUI/诊断用: 一行探测结果 (dir/java/jar/macro/found + 探测过的候选)."""
     st = find_imagej()
     st["macro"] = find_macro(st["dir"])
-    st["found"] = bool(st["dir"] and st["java"])
+    st["found"] = bool(st["jar"] and st["java"] and st["macro"])
     return st
 
 
@@ -280,40 +284,54 @@ class ImageJEngine:
         env = dict(os.environ, JAVA_TOOL_OPTIONS="-Dfile.encoding=UTF-8")
         cmd = [java, "-cp", ij_jar, "ij.ImageJ", "-batch", macro, args_path]
         try:
-            proc = subprocess.run(cmd, env=env, capture_output=True,
-                                  text=True, timeout=1800)
+            proc = subprocess.run(cmd, env=env, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", timeout=1800)
+            if proc.returncode or not os.path.isfile(out_csv):
+                detail = (proc.stderr or proc.stdout or "").strip()[-300:]
+                raise RuntimeError(f"ImageJ failed (exit {proc.returncode}): {directory}: {detail}")
+            counts = self._read_counts(out_csv)
         finally:
-            try:
-                os.unlink(args_path)
-            except OSError:
-                pass
-        counts = {}
-        if os.path.exists(out_csv):
-            import csv
-            with open(out_csv, encoding="utf-8") as f:
-                for row in csv.DictReader(f):
-                    try:
-                        counts[row["filename"]] = int(float(row["count"]))
-                    except (ValueError, KeyError):
-                        counts[row["filename"]] = 0
-            try:
-                os.unlink(out_csv)
-            except OSError:
-                pass
+            for temp in (args_path, out_csv):
+                try:
+                    os.unlink(temp)
+                except FileNotFoundError:
+                    pass
         self._cache[directory] = counts
         return counts
 
-    # -- 对外接口 (与 CellCounterEngine 对齐) --
+    @staticmethod
+    def _read_counts(path):
+        """Do not cache partial, ambiguous or corrupt counts as measured zeroes."""
+        counts = {}
+        with open(path, encoding="utf-8-sig", newline="") as fh:
+            for row in csv.DictReader(fh):
+                name = row.get("filename")
+                if not name or name in counts or None in row:
+                    raise ValueError(f"Invalid or duplicate ImageJ row: {name!r}")
+                try:
+                    count = float(row["count"])
+                except (KeyError, TypeError, ValueError):
+                    raise ValueError(f"Invalid ImageJ count for {name}") from None
+                if not count.is_integer() or count < 0:
+                    raise ValueError(f"Invalid ImageJ count for {name}: {count}")
+                counts[name] = int(count)
+        if not counts:
+            raise ValueError("ImageJ output has no counts")
+        return counts
+
+    def _count(self, path):
+        directory, name = os.path.split(os.path.abspath(path))
+        if directory not in self._cache:
+            self._batch_dir(directory)
+        try:
+            return self._cache[directory][name]
+        except KeyError:
+            raise ValueError(f"ImageJ result missing for {path}") from None
+
     def count_live_dead(self, img_path):
-        """单张图: 返回 {'green': n, 'red': n}.
-        g 图数绿色通道(活菌), r 图数红色通道(死菌) — ImageJ 宏已按命名通道单边计数.
-        """
-        img_path = os.path.abspath(img_path)
-        d = os.path.dirname(img_path)
-        if d not in self._cache:
-            self._batch_dir(d)
+        """单张图：按文件名返回对应通道的计数。"""
+        cnt = self._count(img_path)
         fn = os.path.basename(img_path)
-        cnt = self._cache[d].get(fn, 0)
         low = fn.lower()
         # 命名通道: 形如 '1-g2.tif' / 'c_r1.tif' 中 g/r 位于数字前
         import re
@@ -323,13 +341,8 @@ class ImageJEngine:
 
     def count_live_dead_pair(self, g_img, r_img):
         """(可选) 显式配对, 避免文件名歧义"""
-        d = os.path.dirname(os.path.abspath(g_img))
-        if d not in self._cache:
-            self._batch_dir(d)
-        fn_g = os.path.basename(g_img)
-        fn_r = os.path.basename(r_img)
-        live = self._cache[d].get(fn_g, 0)
-        dead = self._cache[d].get(fn_r, 0)
+        live = self._count(g_img)
+        dead = self._count(r_img)
         return {"green": live, "red": dead}
 
 
@@ -447,7 +460,7 @@ def parse_filename(fname):
 class LiveDeadCellCounter:
     def __init__(self, engine=None, area_um2=None, parse_fn=None):
         self.engine = engine or CellCounterEngine()
-        # 每张图对应面积 (µm²), 用于换算 CFU/cm²; 默认 None = 只输出计数
+        # 每张图对应的投影面积 (µm²)；荧光计数不是 CFU。
         self.area_um2 = area_um2
         # 文件名解析函数: 默认 parse_filename; 命名助手可传入自定义映射
         # (naming.make_parse_fn) 以支持非标准命名
@@ -499,188 +512,107 @@ class LiveDeadCellCounter:
 
         返回: repeat, time, area, num, live, dead, total, dead_rate
         """
-        rows = []
-        total_pairs = 0
-        for times in structure.values():
-            for imgs in times.values():
-                # 按 (area, num) 分组配对
-                pairs = {}
-                for img in imgs:
-                    parsed = self.parse_fn(img)
-                    if not parsed:
-                        continue
-                    area, channel, num = parsed
-                    key = (area, num)
-                    pairs.setdefault(key, {})[channel] = img
-                total_pairs += len(pairs)
-        done = 0
+        pairs = {}
         for rep, times in structure.items():
-            for t, imgs in times.items():
-                # 按 (area, num) 分组
-                pairs = {}
-                for img in imgs:
-                    parsed = self.parse_fn(img)
-                    if not parsed:
+            for time, images in times.items():
+                for image in images:
+                    parsed = self.parse_fn(image)
+                    if parsed is None:
                         continue
-                    area, channel, num = parsed
-                    key = (area, num)
-                    pairs.setdefault(key, {})[channel] = img
-                for (area, num), ch_imgs in pairs.items():
-                    g_img = ch_imgs.get("g")
-                    r_img = ch_imgs.get("r")
-                    # 只数对应通道
-                    try:
-                        live = None
-                        if g_img:
-                            counts = self.engine.count_live_dead(g_img)
-                            live = counts["green"]
-                        dead = None
-                        if r_img:
-                            counts = self.engine.count_live_dead(r_img)
-                            dead = counts["red"]
-                        if live is None:
-                            live = 0
-                        if dead is None:
-                            dead = 0
-                        rows.append({
-                            "repeat": rep, "time": t, "area": area, "num": num,
-                            "g_image": os.path.basename(g_img) if g_img else "",
-                            "r_image": os.path.basename(r_img) if r_img else "",
-                            "live": live, "dead": dead,
-                            "total": live + dead,
-                        })
-                    except Exception as e:
-                        rows.append({
-                            "repeat": rep, "time": t, "area": area, "num": num,
-                            "g_image": os.path.basename(g_img) if g_img else "",
-                            "r_image": os.path.basename(r_img) if r_img else "",
-                            "live": np.nan, "dead": np.nan, "total": np.nan,
-                            "error": str(e)[:50],
-                        })
-                    done += 1
-                    if verbose and done % 20 == 0:
-                        print(f"  进度: {done}/{total_pairs}")
+                    area, channel, number = parsed
+                    key = (rep, time, area, number)
+                    pair = pairs.setdefault(key, {})
+                    if channel in pair:
+                        raise ValueError(f"Duplicate channel {channel} for {key}: {pair[channel]}, {image}")
+                    pair[channel] = image
+
+        rows = []
+        for done, (key, pair) in enumerate(pairs.items(), 1):
+            rep, time, area, number = key
+            green, red = pair.get("g"), pair.get("r")
+            if green and red and hasattr(self.engine, "count_live_dead_pair"):
+                counts = self.engine.count_live_dead_pair(green, red)
+                live, dead = counts["green"], counts["red"]
+            else:
+                live = self.engine.count_live_dead(green)["green"] if green else np.nan
+                dead = self.engine.count_live_dead(red)["red"] if red else np.nan
+            rows.append({
+                "repeat": rep, "time": time, "area": area, "num": number,
+                "g_image": os.path.basename(green) if green else "",
+                "r_image": os.path.basename(red) if red else "",
+                "live": live, "dead": dead, "total": live + dead,
+                "paired": bool(green and red),
+            })
+            if verbose and done % 20 == 0:
+                print(f"  进度: {done}/{len(pairs)}")
         df = pd.DataFrame(rows)
         if df.empty:
             raise ValueError("没有成功统计任何图片对")
         df["dead_rate"] = df["dead"] / df["total"].replace(0, np.nan)
         return df
 
+    @staticmethod
+    def _observations(df):
+        data = df.copy()
+        if "total" in data:
+            data = data.dropna(subset=["total"]).copy()
+        # The planner prefixes the repeat label to keep strata separate.
+        data["species"] = data["repeat"].astype(str).str.rpartition(" | ")[0]
+        data["area_label"] = data["area"].map(lambda a: "Control" if a == "c" else f"Area {a}")
+        return data
+
     def summarize(self, df):
-        """按 area+time 汇总 (Control 的所有 repeat 合并):
-        活菌/死菌/总数均值±标准差, 死亡率, n"""
-        # area 标签: c→Control, 数字→Area n
-        df = df.copy()
-        df["area_label"] = df["area"].apply(
-            lambda a: "Control" if a == "c" else f"Area {a}")
-        groups = df.groupby(["area_label", "time"])
-        summ = groups.agg(
+        """描述量按完整视野汇总。n 是视野数，n_repeats 是不同重复标签数。"""
+        data = self._observations(df)
+        keys = ["species", "area_label", "time"]
+        summ = data.groupby(keys, observed=True).agg(
             live_mean=("live", "mean"), live_sd=("live", "std"),
             dead_mean=("dead", "mean"), dead_sd=("dead", "std"),
             total_mean=("total", "mean"), total_sd=("total", "std"),
-            dead_rate_mean=("dead_rate", "mean"),
-            n=("live", "count"),
+            dead_rate_mean=("dead_rate", "mean"), n=("total", "count"),
+            n_repeats=("repeat", "nunique"), live_pooled=("live", "sum"),
+            dead_pooled=("dead", "sum"),
         ).reset_index()
-        # 合并计数法存活率
-        pooled = groups.apply(lambda d: pd.Series({
-            "live_pooled": d["live"].sum(),
-            "dead_pooled": d["dead"].sum(),
-            "viability_pct": d["live"].sum() / d["total"].sum() * 100 if d["total"].sum() > 0 else np.nan,
-        }), include_groups=False).reset_index()
-        summ = summ.merge(pooled, on=["area_label", "time"])
-        # NaN 标准差 → 0
-        for c in ["live_sd", "dead_sd", "total_sd"]:
-            summ[c] = summ[c].fillna(0)
+        total = summ["live_pooled"] + summ["dead_pooled"]
+        summ["viability_pct"] = 100 * summ["live_pooled"] / total.replace(0, np.nan)
         return summ
 
     def anova(self, df, value_col="live", log10=True):
-        """双因素 ANOVA: value ~ area * time (合并计数, log10 转换可选)"""
-        from scipy import stats
-        df = df.copy()
-        df["area_label"] = df["area"].apply(
-            lambda a: "Control" if a == "c" else f"Area {a}")
+        """Type II by repeat means; assumes independent units, not a paired model."""
+        from ..common.stats import anova_two_way
+
+        data = self._observations(df)
+        if data["species"].nunique() != 1:
+            raise ValueError("Invalid design: analyse each stratum separately")
+        keys = ["area_label", "time", "repeat"]
+        units = data.groupby(keys, observed=True)[value_col].mean().dropna().reset_index()
+        if units.empty or units.groupby(keys[:2], observed=True).size().min() < 2:
+            raise ValueError("Incomplete design: fewer than two repeats in a cell")
         if log10:
-            df["_val"] = np.log10(df[value_col].clip(lower=1) + 1)
-        else:
-            df["_val"] = df[value_col]
-        groups = sorted(df["area_label"].unique())
-        times = sorted(df["time"].unique())
-        # 用 statsmodels 或手动双因素
-        try:
-            import statsmodels.api as sm
-            from statsmodels.formula.api import ols
-            model = ols("_val ~ C(area_label) * C(time)", data=df).fit()
-            aov = sm.stats.anova_lm(model, typ=2)
-            return aov.reset_index().rename(columns={"index": "factor"})
-        except Exception:
-            # 手动: 只做 area 单因素
-            results = {}
-            for t in times:
-                sub = df[df["time"] == t]
-                grps = [sub[sub["area_label"] == g]["_val"].dropna() for g in groups]
-                grps = [g for g in grps if len(g) > 0]
-                if len(grps) >= 2:
-                    f, p = stats.f_oneway(*grps)
-                    results[t] = {"F": f, "p": p}
-            return pd.DataFrame(results).T.reset_index().rename(columns={"index": "time"})
+            units[value_col] = np.log10(units[value_col] + 1)
+        result = anova_two_way(units, value_col, *keys[:2], typ=2)
+        return result["table"].rename_axis("factor").reset_index()
 
     def plot(self, df, output_dir="output"):
-        """柱状图: Control/Area1/Area2... × time, 活/死菌堆叠 + ANOVA 标注"""
+        """Paired fields only; the error bar refers to the stacked total."""
         ensure_output_dir(output_dir)
         summ = self.summarize(df)
-        areas = ["Control"] + [f"Area {i}" for i in sorted(
-            {a for a in df["area"].unique() if a != "c"},
-            key=lambda x: int(x))]
-        times = sorted(summ["time"].unique())
-        n_areas, n_times = len(areas), len(times)
-
-        fig, ax = plt.subplots(figsize=(max(8, n_areas * n_times * 1.2), 5.5))
-        width = 0.7 / n_times
-        colors_live = "#00ba38"
-        colors_dead = "#f8766d"
-
-        x_positions = []
-        for ai, area in enumerate(areas):
-            for ti, t in enumerate(times):
-                row = summ[(summ["area_label"] == area) & (summ["time"] == t)]
-                if row.empty:
-                    continue
-                r = row.iloc[0]
-                x = ai * (n_times + 0.5) + ti * width
-                x_positions.append((x, area, t))
-                # 死菌在下, 活菌在上 (堆叠)
-                ax.bar(x, r["dead_mean"], width=width * 0.9, color=colors_dead,
-                       edgecolor="black", linewidth=0.5)
-                ax.bar(x, r["live_mean"], width=width * 0.9, bottom=r["dead_mean"],
-                       color=colors_live, edgecolor="black", linewidth=0.5,
-                       yerr=r["live_sd"], error_kw=dict(elinewidth=1, capsize=2))
-                # 总数误差条
-                ax.errorbar(x, r["dead_mean"] + r["live_mean"], yerr=r["total_sd"],
-                            fmt="none", ecolor="black", elinewidth=1, capsize=3)
-
-        # ANOVA 标注 (每个 area vs Control 的 Tukey p 值简化: 用单因素 p)
-        try:
-            aov = self.anova(df, value_col="live", log10=True)
-            if "p" in aov.columns:
-                p_first = aov["p"].iloc[0] if len(aov) else np.nan
-                ax.text(0.5, 0.95,
-                        f"Two-way ANOVA (log10): area p = {p_first:.2e}" if pd.notna(p_first) else "",
-                        transform=ax.transAxes, ha="center", fontsize=10, fontstyle="italic")
-        except Exception:
-            pass
-
-        # 坐标轴
-        ax.set_xticks([ai * (n_times + 0.5) + (n_times - 1) * width / 2 for ai in range(n_areas)])
-        ax.set_xticklabels(areas, fontsize=12)
-        ax.set_xlabel("")
-        ax.set_ylabel("Number of bacteria (per image)", fontsize=13)
-        ax.set_title("LIVE/DEAD Fluorescence Counts", fontsize=14, fontweight="bold")
-        ax.tick_params(direction="in")
-        ax.legend(handles=[
-            plt.Rectangle((0, 0), 1, 1, color=colors_live, label="Live (green)"),
-            plt.Rectangle((0, 0), 1, 1, color=colors_dead, label="Dead (red)"),
-        ], loc="upper right", frameon=False)
-        plt.tight_layout()
+        if summ.empty:
+            raise ValueError("No complete pairs")
+        x = np.arange(len(summ))
+        labels = [f"{r.species} {r.area_label}\n{r.time}".strip() for r in summ.itertuples()]
+        fig, ax = plt.subplots(figsize=(max(8, len(summ) * 1.2), 5.5))
+        ax.bar(x, summ.dead_mean, color="#f8766d", label="Dead (red)")
+        ax.bar(x, summ.live_mean, color="#00ba38", bottom=summ.dead_mean, label="Live (green)")
+        valid = summ.total_sd.notna()
+        if valid.any():
+            ax.errorbar(x[valid], summ.total_mean[valid], yerr=summ.total_sd[valid],
+                        fmt="none", ecolor="black", capsize=3)
+        ax.set_xticks(x, labels, rotation=25, ha="right")
+        ax.set_ylabel("Objects per paired field")
+        ax.set_title("LIVE/DEAD counts (mean and SD of field totals)")
+        ax.legend(frameon=False)
+        fig.tight_layout()
         fig_path = save_figure(fig, f"{output_dir}/livedead_cell_count.png")
         plt.close(fig)
         return fig_path
@@ -695,8 +627,7 @@ class LiveDeadCellCounter:
         if structure is None:
             structure = self.scan_structure(root, skip_repeats=skip_repeats)
         elif skip_repeats:
-            for r in skip_repeats:
-                structure.pop(r, None)
+            structure = {r: v for r, v in structure.items() if r not in skip_repeats}
         df = self.count_all(structure, verbose=verbose)
         # 保存原始计数
         raw_csv = save_csv(df, f"{output_dir}/livedead_raw_counts.csv")
@@ -704,14 +635,19 @@ class LiveDeadCellCounter:
         summ = self.summarize(df)
         summ_csv = save_csv(summ, f"{output_dir}/livedead_summary.csv")
         # ANOVA
-        aov = self.anova(df)
-        aov_csv = save_csv(aov, f"{output_dir}/livedead_anova.csv")
-        # 图
-        fig_path = self.plot(df, output_dir)
+        reason = None
+        try:
+            aov = self.anova(df)
+        except ValueError as exc:
+            aov, reason = None, str(exc)
+        # Leave an explicit explanation, not a stale test from a prior run.
+        table = aov if aov is not None else pd.DataFrame({"not_estimated": [reason]})
+        aov_csv = save_csv(table, f"{output_dir}/livedead_anova.csv")
+        fig_path = self.plot(df, output_dir) if not summ.empty else None
         return {
             "raw": df, "raw_csv": raw_csv,
             "summary": summ, "summary_csv": summ_csv,
-            "anova": aov, "anova_csv": aov_csv,
+            "anova": aov, "anova_csv": aov_csv, "anova_error": reason,
             "figure": fig_path,
         }
 
@@ -733,8 +669,10 @@ def run(folder, output_dir="output", area_um2=None, backend="imagej",
                  ("imagej_dir", "min_size", "max_size", "bg_offset", "qc_dir")
                  if k in engine_kwargs}
         engine = ImageJEngine(**ij_kw)
-    else:
+    elif backend == "opencv":
         engine = CellCounterEngine(**engine_kwargs)
+    else:
+        raise ValueError(f"Unknown backend: {backend}")
     analyzer = LiveDeadCellCounter(engine=engine, area_um2=area_um2, parse_fn=parse_fn)
     return analyzer.report(folder, output_dir, skip_repeats=skip_repeats,
                            structure=structure)

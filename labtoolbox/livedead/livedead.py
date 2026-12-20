@@ -6,13 +6,12 @@ LIVE/DEAD 荧光统计模块
 整合自共享文件夹 Live_Dead Bacteria Test 分析流程。
 """
 import numpy as np
-import pandas as pd
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from ..common.io_utils import load_table, save_figure, save_csv, ensure_output_dir
-from ..common.stats import summarize, anova_two_way
+from ..common.stats import anova_two_way
 
 
 class LiveDeadAnalyzer:
@@ -32,6 +31,9 @@ class LiveDeadAnalyzer:
         self.data = df.dropna(subset=[self.live_col, self.dead_col]).copy()
         self.data[self.live_col] = self.data[self.live_col].astype(float)
         self.data[self.dead_col] = self.data[self.dead_col].astype(float)
+
+        if not np.isfinite(self.data[[self.live_col, self.dead_col]].to_numpy()).all():
+            raise ValueError("Non-finite counts")
 
         # ==== 计数机制校验 (2026-08-24 增强) ====
         # 1. 负值检查: 细胞计数不可能为负
@@ -64,46 +66,56 @@ class LiveDeadAnalyzer:
                 f"发现 {zero_rows.sum()} 行 live=dead=0 (无细胞计数), 这些行不参与统计。"
             )
             self.data = self.data[~zero_rows].copy()
+        if self.data.empty:
+            raise ValueError("No complete observations with a positive total")
         return self
 
     def summary(self, group_col=None, time_col=None, log10=False):
         """按组+时间汇总存活率 (合并计数法 pooled: Σlive/Σtotal×100)"""
         g = group_col or self.group_col
         t = time_col or self.time_col
-        data = self.data.copy()
-        if g in data.columns and t in data.columns:
-            data["_group_time"] = data[g].astype(str) + "_" + data[t].astype(str)
-            summ = data.groupby("_group_time").apply(
-                lambda d: pd.Series({
-                    "viability_pct": d[self.live_col].sum() / d["total"].sum() * 100,
-                    "n": len(d),
-                    "live_sum": d[self.live_col].sum(),
-                    "dead_sum": d[self.dead_col].sum(),
-                }), include_groups=False)
-            summ = summ.reset_index()
-            summ["group"] = summ["_group_time"].str.rsplit("_", n=1).str[0]
-            summ["time"] = summ["_group_time"].str.rsplit("_", n=1).str[1]
-            return summ.drop(columns=["_group_time"])
-        elif g in data.columns:
-            return data.groupby(g).apply(
-                lambda d: pd.Series({
-                    "viability_pct": d[self.live_col].sum() / d["total"].sum() * 100,
-                    "n": len(d),
-                }), include_groups=False).reset_index()
+        keys = [col for col in (g, t) if col in self.data]
+        if not keys:
+            keys = ["_all"]
+            data = self.data.assign(_all=0)
         else:
-            return pd.DataFrame({
-                "viability_pct": [data[self.live_col].sum() / data["total"].sum() * 100],
-                "n": [len(data)],
-            })
+            data = self.data
+        # Group on the actual columns, not a lossy concatenation of their labels.
+        out = data.groupby(keys, observed=True).agg(
+            n=("total", "size"), live_sum=(self.live_col, "sum"), dead_sum=(self.dead_col, "sum"),
+        ).reset_index()
+        out["viability_pct"] = 100 * out["live_sum"] / (out["live_sum"] + out["dead_sum"])
+        if self.replicate_col in data:
+            out["n_repeats"] = data.groupby(keys, observed=True)[self.replicate_col].nunique().to_numpy()
+        else:
+            out["n_repeats"] = np.nan
+        if keys == [g, t]:
+            return out.rename(columns={g: "group", t: "time"})[
+                ["viability_pct", "n", "live_sum", "dead_sum", "group", "time", "n_repeats"]]
+        return out[[col for col in keys if col != "_all"] + ["viability_pct", "n", "n_repeats"]]
 
-    def anova(self, factor1="group", factor2="time", log10=False):
-        """双因素 ANOVA (存活率)"""
-        return anova_two_way(self.data, "viability_pct", factor1, factor2, log10=log10)
+    def _units(self, keys):
+        """Pool rows within each labelled repeat before estimating variation."""
+        if self.replicate_col not in self.data:
+            return self.data
+        if self.data[self.replicate_col].isna().any():
+            raise ValueError("Incomplete design: missing repeat labels")
+        cols = [self.live_col, "total"]
+        data = self.data.groupby([*keys, self.replicate_col], observed=True)[cols].sum().reset_index()
+        data["viability_pct"] = 100 * data[self.live_col] / data["total"]
+        return data
+
+    def anova(self, factor1=None, factor2=None, log10=False):
+        """Two-way test of unit-level percentages, assuming independent units."""
+        keys = [factor1 or self.group_col, factor2 or self.time_col]
+        if not set(keys).issubset(self.data.columns):
+            raise ValueError("Incomplete design: missing factor columns")
+        return anova_two_way(self._units(keys), "viability_pct", *keys, log10=log10)
 
     def plot(self, output_dir="output"):
-        """柱状图: 各时间点 × 各组的存活率 (均值±SEM)"""
+        """Bar = pooled fraction. Dots = individual observational units."""
         ensure_output_dir(output_dir)
-        data = self.data
+        data = self._units([c for c in (self.group_col, self.time_col) if c in self.data])
         groups = sorted(data[self.group_col].unique()) if self.group_col in data else ["all"]
         times = sorted(data[self.time_col].unique()) if self.time_col in data else [""]
 
@@ -112,7 +124,7 @@ class LiveDeadAnalyzer:
         colors = plt.cm.tab10(np.linspace(0, 1, max(len(groups), 1)))
 
         for gi, g in enumerate(groups):
-            means, sems = [], []
+            means, values = [], []
             for t in times:
                 mask = np.ones(len(data), dtype=bool)
                 if self.group_col in data:
@@ -122,23 +134,23 @@ class LiveDeadAnalyzer:
                 sub = data.loc[mask]
                 if len(sub) == 0 or sub["total"].sum() == 0:
                     means.append(np.nan)
-                    sems.append(0)
+                    values.append([])
                 else:
                     # 合并计数法 (pooled): Σlive/Σtotal×100
                     pct = sub[self.live_col].sum() / sub["total"].sum() * 100
                     means.append(pct)
-                    # 重复间 SEM (基于每行存活率)
-                    row_pct = (sub[self.live_col] / sub["total"].replace(0, np.nan) * 100).dropna()
-                    sems.append(row_pct.sem() if len(row_pct) > 1 else 0)
+                    values.append(sub["viability_pct"].to_numpy())
             xpos = np.arange(len(times)) + gi * width
-            ax.bar(xpos, means, width=width, yerr=sems, capsize=3,
-                   label=g, color=colors[gi], alpha=0.85)
+            ax.bar(xpos, means, width=width, label=g, color=colors[gi], alpha=0.8)
+            for x, pct in zip(xpos, values):
+                ax.scatter(np.full(len(pct), x), pct, s=13, facecolors="white",
+                           edgecolors="black", linewidths=0.6, zorder=3)
 
         ax.set_xticks(np.arange(len(times)) + width * (len(groups) - 1) / 2)
         ax.set_xticklabels([str(t) for t in times])
         ax.set_xlabel("Time", fontsize=12)
         ax.set_ylabel("Viability (%)", fontsize=12)
-        ax.set_title("LIVE/DEAD Viability by Group & Time", fontsize=13)
+        ax.set_title("Viability: pooled counts (bars) and observations (dots)", fontsize=12)
         ax.legend(frameon=False)
         ax.tick_params(direction="in")
         ax.set_ylim(0, 110)
@@ -150,15 +162,16 @@ class LiveDeadAnalyzer:
     def report(self, output_dir="output"):
         ensure_output_dir(output_dir)
         fig_path = self.plot(output_dir)
+        reason = None
         try:
             aov = self.anova()
             aov_csv = save_csv(aov["table"].reset_index(), f"{output_dir}/livedead_anova.csv")
-        except Exception:
-            aov, aov_csv = None, None
+        except ValueError as exc:
+            aov, aov_csv, reason = None, None, str(exc)
         summ = self.summary()
         summ_csv = save_csv(summ, f"{output_dir}/livedead_summary.csv")
         return {"figure": fig_path, "anova": aov, "anova_csv": aov_csv,
-                "summary": summ, "summary_csv": summ_csv}
+                "summary": summ, "summary_csv": summ_csv, "anova_error": reason}
 
 
 def run(path, sheet=None, output_dir="output", **kwargs):

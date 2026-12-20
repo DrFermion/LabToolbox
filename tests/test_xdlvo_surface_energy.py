@@ -26,9 +26,9 @@ class XdlvoSurfaceEnergyTest(unittest.TestCase):
             self.assertAlmostEqual(solved.gamma_plus, sfe[1], places=6)
             self.assertAlmostEqual(solved.gamma_minus, sfe[2], places=6)
 
-    def test_readme_angles_return_physical_acid_base_split(self):
-        # Water/diiodomethane/formamide angles from the README example.
-        solved = surface_energy_from_contact_angles(48.2, 72.3, 61.5)
+    def test_historical_readme_angles_preserve_legacy_numbers_with_warning(self):
+        with self.assertWarnsRegex(RuntimeWarning, "negative root"):
+            solved = surface_energy_from_contact_angles(48.2, 72.3, 61.5)
         self.assertAlmostEqual(solved.gamma_lw, 35.272097, places=5)
         self.assertAlmostEqual(solved.gamma_plus, 0.00099, places=4)
         self.assertAlmostEqual(solved.gamma_minus, 15.523619, places=5)

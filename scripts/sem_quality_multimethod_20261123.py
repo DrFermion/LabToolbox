@@ -25,7 +25,7 @@ S4  local 1-D profile FFT peak prominence (mean profile along the ripple normal)
 S5  local autocorrelation side-lobe strength
 S6  local orientation dispersion (DLOA-style circular SD of the tensor angle)
 G1  whole-field 2-D radial FFT prominence      (one decision per image -> no map)
-G2  area-averaged PSD (Welch-style) prominence (one decision per image -> no map)
+G2  mean of valid windows' FFT prominences    (one decision per image -> no map)
 
 Thresholds for the three prominence-type rules are anchored on the 515 nm LIPSS
 reference batch: the threshold is the 25th percentile of the tile distribution of
@@ -56,19 +56,18 @@ import numpy as np
 from scipy.ndimage import gaussian_filter
 from scipy.signal import get_window
 
-sys.path.insert(0, r"E:\LabToolbox")
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from labtoolbox.semtexture import texture as T          # noqa: E402
+from labtoolbox.semtexture.benchmark import dataset_identity, image_directories  # noqa: E402
 
-SEM_ROOT = (r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - "
-            r"Ruinong Pan_Antibacterial Surfaces\SEM-EDX graphics\02_SEM_raw_images")
-
+GROUP_DIRS = image_directories()
 GROUPS = [
     # label, image glob, period band (nm), allow contrast-enhanced (_e) copies
     #   515 nm folders only hold the _e copies; the _crop_scalebar() inside the module
     #   removes the instrument footer band that comes with them.
-    ("515nm_LIPSS", os.path.join(SEM_ROOT, "SEM_515nm-LIPSS-nanopillar_20260622", "LIPSS_regions", "*.bmp"), (240.0, 800.0), True),
-    ("650nm_LIPSS", os.path.join(SEM_ROOT, "SEM_650nm-LIPSS-nanopillars_20261026-20261120", "LIPSS", "*", "*.bmp"), (380.0, 1200.0), False),
-    ("650nm_NP", os.path.join(SEM_ROOT, "SEM_650nm-LIPSS-nanopillars_20261026-20261120", "Nanopillars", "*", "*", "*.bmp"), (380.0, 1200.0), False),
+    ("515nm_LIPSS", os.path.join(glob.escape(GROUP_DIRS["515nm_LIPSS"]), "*.bmp"), (240.0, 800.0), True),
+    ("650nm_LIPSS", os.path.join(glob.escape(GROUP_DIRS["650nm_LIPSS"]), "*", "*.bmp"), (380.0, 1200.0), False),
+    ("650nm_NP", os.path.join(glob.escape(GROUP_DIRS["650nm_NP"]), "*", "*", "*.bmp"), (380.0, 1200.0), False),
 ]
 
 GREEN, YELLOW, RED = 2, 1, 0
@@ -164,16 +163,13 @@ def save_map(img, tiles, classes, tile_px, out_png, title):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from matplotlib.colors import ListedColormap
-    h, w = img.shape
-    grid = np.full((int(np.ceil(h / tile_px)), int(np.ceil(w / tile_px))), -1, dtype=float)
-    for t, c in zip(tiles, classes):
-        if t["valid"]:
-            grid[t["y0"] // tile_px, t["x0"] // tile_px] = c
+    grid = T._rasterise_classes((dict(t, **{"class": c}) for t, c in zip(tiles, classes)
+                                 if t["valid"]), img.shape, tile_px)
     fig, ax = plt.subplots(figsize=(4.6, 4.6))
     ax.imshow(img, cmap="gray")
     cmap = ListedColormap([CLASS_COLOR[RED], CLASS_COLOR[YELLOW], CLASS_COLOR[GREEN]])
     ax.imshow(np.ma.masked_less(grid, 0), cmap=cmap, vmin=-0.5, vmax=2.5,
-              extent=(0, w, h, 0), alpha=0.42, interpolation="nearest")
+              alpha=0.42, interpolation="nearest")
     ax.set_title(title, fontsize=9)
     ax.set_xticks([]); ax.set_yticks([])
     fig.tight_layout()
@@ -192,7 +188,7 @@ def collect(group_glob, allow_e=False):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(description="SEM benchmark: set LABTOOLBOX_SEM_ROOT or individual group directories (see docs/analysis-contracts.md).")
     ap.add_argument("--out", required=True)
     ap.add_argument("--limit", type=int, default=0, help="per group, for a quick test")
     ap.add_argument("--tile-um", type=float, default=2.0)
@@ -209,6 +205,7 @@ def main(argv=None):
     # ---- pass 1: compute per-tile metrics, keep everything in memory ----------
     records = []          # per tile
     images = []           # per image
+    windows = {}          # (dataset, relative path) -> this field's valid tiles only
     for label, pattern, band, allow_e in GROUPS:
         files = collect(pattern, allow_e)
         if args.limit:
@@ -222,8 +219,11 @@ def main(argv=None):
                 say(f"  FAIL {os.path.basename(path)}: {exc}")
                 continue
             px = r["pixel_nm"]
-            _coupon = os.path.basename(os.path.dirname(path)) if os.path.dirname(path) != os.path.dirname(pattern.rstrip("*")) else ""
-            field = (f"{_coupon}/{os.path.basename(path)}" if _coupon else os.path.basename(path))
+            coupon, field = dataset_identity(path, label)
+            key = label, field
+            if key in windows:
+                raise ValueError(f"Duplicate SEM field: {key}")
+            block = windows[key] = []
             raw = T._load_gray(path)
             img = T._crop_scalebar(raw)
             hp = img - gaussian_filter(img, T.HP_SIGMA_PX)
@@ -238,23 +238,26 @@ def main(argv=None):
                 prom2d, lam2d = _prom_from_radial(tile, px, band)
                 snr1d, lam1d = _prom_from_profile(tile, t["theta_deg"], px, band)
                 sdth = _orientation_sd(tile)
-                records.append(dict(
+                block.append(dict(
                     group=label, image=os.path.basename(path), field=field,
-                    coupon=os.path.basename(os.path.dirname(path)),
+                    coupon=coupon, tile_px=tp,
                     y0=t["y0"], x0=t["x0"],
                     coherence=t["coherence"], ac_strength=t["ac_strength"],
                     period_nm=t["period_nm"], theta_deg=t["theta_deg"],
                     prom2d=prom2d, lam2d=lam2d, snr1d=snr1d, lam1d=lam1d, sdtheta=sdth,
                     class_S1=t["class"],
                 ))
-            # whole-field scores for the two global methods
+            if not block:
+                raise ValueError(f"No valid windows for {key}")
+            records.extend(block)
+            # G2 is the mean of prominences, not the prominence of a mean PSD.
             prom2d_f, lam2d_f = _prom_from_radial(hp, px, band)
-            gt = np.mean([rec["prom2d"] for rec in records[-len(tiles):]
-                          if np.isfinite(rec["prom2d"])]) if tiles else np.nan
+            scores = [rec["prom2d"] for rec in block if np.isfinite(rec["prom2d"])]
+            gt = np.mean(scores) if scores else np.nan
             images.append(dict(group=label, image=os.path.basename(path), field=field,
-                               coupon=os.path.basename(os.path.dirname(path)),
+                               coupon=coupon, tile_px=tp, n_tiles_total=len(tiles),
                                pixel_nm=px, period_nm=r["period_nm"], coherence=r["coherence"],
-                               mode=r.get("mode", ""), n_tiles=len(tiles),
+                               mode=r.get("mode", ""), n_tiles=len(block),
                                prom2d_field=prom2d_f, lam2d_field=lam2d_f,
                                psd_area_prom=gt,
                                ordered_frac_module=r.get("ordered_frac"),
@@ -264,7 +267,7 @@ def main(argv=None):
             map_png = os.path.join(args.out, "maps", label, "S1_semtexture",
                                    field.replace("/", "__").replace(".bmp", "") + ".png")
             save_map(img, tiles, [t["class"] for t in tiles], tp, map_png,
-                     f"{label} | {os.path.basename(path)} | S1 semtexture")
+                     f"{label} | {field} | S1 semtexture")
             if i % 10 == 0 or i == len(files):
                 say(f"  {i}/{len(files)} ({time.time() - t0:.2f}s last)")
 
@@ -275,6 +278,7 @@ def main(argv=None):
     p = lambda key, q: float(np.nanpercentile([r[key] for r in ref], q))   # noqa: E731
     calib = {
         "reference_group": GROUPS[0][0],
+        "tile_um": args.tile_um,
         "n_reference_tiles": len(ref),
         "rule": "prominence thresholds = 25th percentile of the reference tiles "
                 "(i.e. 75 % of windows on the known-good batch pass)",
@@ -312,7 +316,7 @@ def main(argv=None):
     # ---- write CSVs --------------------------------------------------------
     tcols = ["group", "field", "image", "coupon", "y0", "x0", "coherence", "ac_strength", "period_nm",
              "theta_deg", "prom2d", "lam2d", "snr1d", "lam1d", "sdtheta",
-             "class_S1", "class_S2", "class_S3", "class_S4", "class_S5", "class_S6"]
+             "class_S1", "class_S2", "class_S3", "class_S4", "class_S5", "class_S6", "tile_px"]
     with open(os.path.join(args.out, "tiles_metrics.csv"), "w", newline="", encoding="utf-8-sig") as fh:
         w = csv.DictWriter(fh, fieldnames=tcols, extrasaction="ignore")
         w.writeheader()
@@ -324,7 +328,8 @@ def main(argv=None):
              + [f"{m}_green" for m in methods] + [f"{m}_yellow" for m in methods]
              + [f"{m}_red" for m in methods] + ["G1_class", "G2_class", "prom2d_field",
                                                "psd_area_prom", "module_ordered_frac",
-                                               "module_disordered_frac", "module_bare_frac"])
+                                               "module_disordered_frac", "module_bare_frac",
+                                               "tile_px", "n_tiles_total"])
     with open(os.path.join(args.out, "per_image.csv"), "w", newline="", encoding="utf-8-sig") as fh:
         w = csv.DictWriter(fh, fieldnames=icols, extrasaction="ignore")
         w.writeheader()
@@ -334,12 +339,10 @@ def main(argv=None):
             row["module_disordered_frac"] = im.get("disordered_frac_module")
             row["module_bare_frac"] = im.get("bare_frac_module")
             for m in methods:
-                cls = np.array([r[f"class_{m}"] for r in records
-                                if r["group"] == im["group"] and r["field"] == im["field"]])
-                n = max(len(cls), 1)
-                row[f"{m}_green"] = float(np.mean(cls == GREEN)) if len(cls) else ""
-                row[f"{m}_yellow"] = float(np.mean(cls == YELLOW)) if len(cls) else ""
-                row[f"{m}_red"] = float(np.mean(cls == RED)) if len(cls) else ""
+                cls = np.array([r[f"class_{m}"] for r in windows[im["group"], im["field"]]])
+                row[f"{m}_green"] = float(np.mean(cls == GREEN))
+                row[f"{m}_yellow"] = float(np.mean(cls == YELLOW))
+                row[f"{m}_red"] = float(np.mean(cls == RED))
             row["G1_class"] = im["class_G1"]
             row["G2_class"] = im["class_G2"]
             w.writerow(row)

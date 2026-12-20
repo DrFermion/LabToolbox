@@ -85,11 +85,7 @@ jobs:
         shell: bash
         run: |
           python -m pip install --upgrade pip
-          python -m pip install pyinstaller \
-            "numpy>=1.24" "scipy>=1.10" "matplotlib>=3.7" "pandas>=2.0" "openpyxl>=3.1" \
-            "statsmodels>=0.14" "opencv-python>=4.8" "Pillow>=10.0" "tifffile>=2023.0"
-          # igor = Bruker .ibw direct read (PyPI "igor" is an empty shell; must come from GitHub)
-          python -m pip install "igor @ git+https://github.com/wking/igor"
+          python -m pip install -e ".[build]"
 
       # Assembles vendor/imagej = ImageJ 1.54 ij.jar + platform-native Temurin 11 JRE.
       - name: Fetch bundled ImageJ + Java runtime
@@ -102,9 +98,9 @@ jobs:
           APP_VERSION: ${{ steps.version.outputs.version }}
         run: pyinstaller labtoolbox.spec --noconfirm --clean
 
-      # Fails the build if ImageJ/JRE/macro/igor are missing or the bundled JRE
+      # Fails the build if ImageJ/JRE/macro/igor2 are missing or the bundled JRE
       # reports the wrong CPU architecture (e.g. x86_64 in an Apple Silicon DMG).
-      - name: Verify bundled ImageJ / JRE / macro / igor
+      - name: Verify bundled ImageJ / JRE / macro / igor2
         shell: bash
         env:
           APP_VERSION: ${{ steps.version.outputs.version }}

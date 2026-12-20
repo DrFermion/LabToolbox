@@ -4,26 +4,28 @@ XDLVO 细菌粘附预测模块
 移植自 GitHub YHC-contrail/XDLVO-Theory-Calculator (经 xdlvo-bacterial-adhesion 技能验证)。
 
 流程: 接触角 (二碘甲烷/水/甲酰胺) → 表面自由能 (LW/AB 分量)
-     → ΔGadh (LW+AB+EL) → 相互作用能量曲线 → 势垒/势阱分析
+     → ΔGadh (LW+AB)，ΔGtot (另含 EL) → 相互作用能量曲线 → 势垒/势阱分析
 """
-import numpy as np
+import warnings
 from dataclasses import dataclass
 
-PHYS = {'e': 1.602176634e-19, 'eps0': 8.8541878128e-12, 'k': 1.380649e-23, 'NA': 6.02214076e23}
+import numpy as np
+
+from ..common.probes import (PROBE_LIQUIDS, angle_radians, check_components,
+                             liquid_params, polar_component)
+from .electrostatics import (PHYS, electrolyte, inverse_debye_nm, planar_el,
+                            sphere_el, water_dielectric as water_dielectric)
 
 PARAMS = {
-    'gamma_diiodo': 50.8, 'gamma_form_LW': 39.0, 'gamma_form_plus': 2.28,
-    'gamma_form_minus': 39.6, 'gamma_water_LW': 21.8, 'gamma_water_plus': 25.5,
-    'gamma_water_minus': 25.5, 'h0': 0.158, 'lambda_ab': 0.6,
-    'hmin': 0.15, 'hmax': 25.0, 'dh': 0.05,
-}
-
-PROBE_LIQUIDS = {
-    'diiodomethane': (50.8, 0.0, 0.0),
-    'water': (21.8, 25.5, 25.5),
-    'formamide': (39.0, 2.28, 39.6),
-    'glycerol': (34.0, 3.92, 57.4),
-    'ethylene_glycol': (29.0, 1.92, 47.0),
+    'gamma_diiodo': PROBE_LIQUIDS['diiodomethane'][0],
+    'gamma_form_LW': PROBE_LIQUIDS['formamide'][0],
+    'gamma_form_plus': PROBE_LIQUIDS['formamide'][1],
+    'gamma_form_minus': PROBE_LIQUIDS['formamide'][2],
+    'gamma_water_LW': PROBE_LIQUIDS['water'][0],
+    'gamma_water_plus': PROBE_LIQUIDS['water'][1],
+    'gamma_water_minus': PROBE_LIQUIDS['water'][2],
+    'h0': 0.158, 'lambda_ab': 0.6,
+    'hmin': 0.158, 'hmax': 25.0, 'dh': 0.05,
 }
 
 
@@ -41,30 +43,23 @@ class SurfaceEnergy:
                 f"γ^TOT={self.gamma_total:.2f} mJ/m²")
 
 
-def water_dielectric(T_K):
-    dT = T_K - 273.15
-    return 87.740 - 0.40008*dT + 9.398e-4*dT**2 - 1.410e-6*dT**3
-
-
 def debye_length(I_M, T_K):
-    e = PHYS['e']; eps0 = PHYS['eps0']; k = PHYS['k']; NA = PHYS['NA']
-    eps_r = water_dielectric(T_K)
-    I_SI = I_M * 1000
-    kappa_m = np.sqrt(2 * NA * e**2 * I_SI / (eps_r * eps0 * k * T_K))
-    return kappa_m * 1e-9
+    """Compatibility name; returns inverse Debye length (nm⁻¹)."""
+    return inverse_debye_nm(I_M, T_K)
 
 
 def surface_energy_from_contact_angles(theta_diiodo, theta_water, theta_form,
                                        liquid_diiodo='diiodomethane',
                                        liquid_water='water',
-                                       liquid_form='formamide'):
-    l_di = PROBE_LIQUIDS[liquid_diiodo]
-    l_w = PROBE_LIQUIDS[liquid_water]
-    l_f = PROBE_LIQUIDS[liquid_form]
-    t1, t2, t3 = map(np.radians, (theta_diiodo, theta_water, theta_form))
+                                       liquid_form='formamide', *, strict=False):
+    """Solve vOCG. Only compatibility mode returns warned negative roots squared."""
+    l_di, l_w, l_f = map(liquid_params, (liquid_diiodo, liquid_water, liquid_form))
+    if l_di[1] or l_di[2]:
+        raise ValueError("The first probe must be apolar")
+    t1, t2, t3 = map(angle_radians, (theta_diiodo, theta_water, theta_form))
     gamma_lw = (l_di[0] * (1 + np.cos(t1)) / (2 * np.sqrt(l_di[0])))**2
-    C1 = (l_w[0] + 2*np.sqrt(l_w[1]*l_w[2])) * (1 + np.cos(t2)) / 2 - np.sqrt(l_w[0]*gamma_lw)
-    C2 = (l_f[0] + 2*np.sqrt(l_f[1]*l_f[2])) * (1 + np.cos(t3)) / 2 - np.sqrt(l_f[0]*gamma_lw)
+    C1 = (l_w[0] + polar_component(l_w)) * (1 + np.cos(t2)) / 2 - np.sqrt(l_w[0]*gamma_lw)
+    C2 = (l_f[0] + polar_component(l_f)) * (1 + np.cos(t3)) / 2 - np.sqrt(l_f[0]*gamma_lw)
     a11, a12 = np.sqrt(l_w[2]), np.sqrt(l_w[1])
     # vOCG: the formamide row multiplies sqrt(gamma_S^+) by sqrt(gamma_f^-)
     # and sqrt(gamma_S^-) by sqrt(gamma_f^+); the two liquid terms are not symmetric.
@@ -74,13 +69,23 @@ def surface_energy_from_contact_angles(theta_diiodo, theta_water, theta_form,
         raise ValueError("病态矩阵: 探测液体酸碱特性太接近")
     sqrt_gp = (C1*a22 - C2*a12) / det
     sqrt_gm = (a11*C2 - a21*C1) / det
+    if min(sqrt_gp, sqrt_gm) < -1e-12:
+        msg = f"vOCG: negative root (√γ+={sqrt_gp:.5g}, √γ−={sqrt_gm:.5g}); check input angles"
+        if strict:
+            raise ValueError(msg)
+        warnings.warn(msg + "; legacy squared values are not a physical solution", RuntimeWarning,
+                      stacklevel=2)
     gp = sqrt_gp**2; gm = sqrt_gm**2
     gab = 2 * np.sqrt(gp*gm)
     return SurfaceEnergy(gamma_lw, gp, gm, gab, gamma_lw + gab)
 
 
 def delta_g(membrane, foulant, I_M, T_K=298.15, zeta_m=None, zeta_f=None):
+    """Planar contact free energies in mJ/m²; both potentials in mV, or neither."""
     p = PARAMS
+    medium = electrolyte(I_M, T_K, zeta_m, zeta_f, 'mV')
+    for surface in (membrane, foulant):
+        check_components(surface.gamma_lw, surface.gamma_plus, surface.gamma_minus)
     sw = (p['gamma_water_LW'], p['gamma_water_plus'], p['gamma_water_minus'])
     s_lw = np.sqrt(sw[0]); s_p = np.sqrt(sw[1]); s_m = np.sqrt(sw[2])
     m_lw = np.sqrt(membrane.gamma_lw); m_p = np.sqrt(membrane.gamma_plus); m_m = np.sqrt(membrane.gamma_minus)
@@ -90,15 +95,8 @@ def delta_g(membrane, foulant, I_M, T_K=298.15, zeta_m=None, zeta_f=None):
              - 2*np.sqrt(foulant.gamma_minus*membrane.gamma_plus)
              - 2*np.sqrt(foulant.gamma_plus*membrane.gamma_minus))
     result = {'LW': dg_lw, 'AB': dg_ab, 'ADH': dg_lw + dg_ab}
-    if zeta_m is not None and zeta_f is not None:
-        kappa = debye_length(I_M, T_K)
-        eps_r = water_dielectric(T_K)
-        zm, zf = zeta_m, zeta_f
-        z_sum2 = zm**2 + zf**2
-        kh0 = kappa * p['h0']
-        coth = 1/np.tanh(kh0) if abs(kh0) > 1e-10 else np.inf
-        csch = 1/np.sinh(kh0) if abs(kh0) > 1e-10 else np.inf
-        dg_el = (kappa*PHYS['eps0']*eps_r/2) * z_sum2 * (1 - coth + 2*zf*zm*csch/z_sum2) * 1e6
+    if medium is not None:
+        dg_el = planar_el(p['h0'], medium) * 1e3
         result['EL'] = dg_el
         result['TOT'] = dg_lw + dg_ab + dg_el
     return result
@@ -116,7 +114,11 @@ def interaction_energy(membrane, foulant, dG, radius_nm, I_M, T_K=298.15,
     长度内部取 SI(m)，ΔG 输入 mJ/m²（自动换算），ζ 输入 mV，输出除以 kT(T_K)。
     """
     p = PARAMS
-    h_nm = np.arange(p['hmin'], p['hmax'] + p['dh'], p['dh'])
+    if not np.isfinite(radius_nm) or radius_nm <= 0:
+        raise ValueError("radius_nm must be positive and finite")
+    medium = electrolyte(I_M, T_K, zeta_m, zeta_f, 'mV')
+    start = max(p['hmin'], p['h0'])
+    h_nm = np.append(np.arange(start, p['hmax'], p['dh']), p['hmax'])
     h = h_nm * 1e-9                  # m
     a = radius_nm * 1e-9             # m
     h0 = p['h0'] * 1e-9              # m
@@ -124,28 +126,20 @@ def interaction_energy(membrane, foulant, dG, radius_nm, I_M, T_K=298.15,
     kT = PHYS['k'] * T_K
     u_lw = 2*np.pi*a*dG['LW']*1e-3*h0**2/h / kT
     u_ab = 2*np.pi*a*lam*dG['AB']*1e-3*np.exp((h0 - h)/lam) / kT
-    u_el = np.zeros_like(h)
-    if zeta_m is not None and zeta_f is not None:
-        kappa_1nm = debye_length(I_M, T_K)       # κ, 单位 1/nm
-        eps_r = water_dielectric(T_K)
-        zm, zf = zeta_m*1e-3, zeta_f*1e-3        # V
-        kh = kappa_1nm * h_nm
-        e1 = np.exp(-np.clip(kh, 0, 700))
-        e2 = np.exp(-np.clip(2*kh, 0, 700))
-        term1 = np.log((1 + e1)/np.clip(1 - e1, 1e-12, None))
-        term2 = np.log(np.clip(1 - e2, 1e-12, None))
-        u_el = np.pi*PHYS['eps0']*eps_r*a*(2*zm*zf*term1 + (zm**2 + zf**2)*term2) / kT
+    u_el = sphere_el(h_nm, a, medium) / kT if medium is not None else np.zeros_like(h)
     u_tot = u_lw + u_ab + u_el
     return {'h': h_nm, 'LW': u_lw, 'AB': u_ab, 'EL': u_el, 'TOT': u_tot}
 
 
 def analyze_profile(energy):
-    h, U = energy['h'], energy['TOT']
-    barrier, bar_pos = None, None
-    for i in range(1, len(U)-1):
-        if U[i] > U[i-1] and U[i] > U[i+1]:
-            if barrier is None or U[i] > barrier:
-                barrier, bar_pos = U[i], h[i]
+    """Report the sampled maximum above 0.5 kT, including endpoints and ties."""
+    h, U = (np.asarray(energy[k], dtype=float) for k in ('h', 'TOT'))
+    if (h.ndim != 1 or h.size < 2 or h.shape != U.shape or not np.isfinite(h).all()
+            or not np.isfinite(U).all() or h[0] <= 0 or np.any(np.diff(h) <= 0)):
+        raise ValueError("Expected matching finite profiles on an increasing positive grid")
+    peak = int(np.argmax(U))
+    barrier = float(U[peak]) if U[peak] > 0.5 else None
+    bar_pos = float(h[peak]) if barrier is not None else None
     minima = []
     if U[0] < U[1]:
         minima.append((h[0], U[0], 'primary'))
@@ -163,12 +157,14 @@ def run(contact_angles, bacteria=None, radius_nm=500, I_M=0.01,
     contact_angles: (θ_diiodo, θ_water, θ_form) 或 dict.
     bacteria: SurfaceEnergy (默认 E. coli 文献值)
     """
-    if isinstance(contact_angles, (list, tuple)):
-        se = surface_energy_from_contact_angles(*contact_angles)
+    keys = ("theta_diiodo", "theta_water", "theta_form")
+    if isinstance(contact_angles, dict) and all(k in contact_angles for k in keys):
+        angles = [contact_angles[k] for k in keys]
+    elif isinstance(contact_angles, (list, tuple)) and len(contact_angles) == len(keys):
+        angles = contact_angles
     else:
-        se = surface_energy_from_contact_angles(
-            contact_angles["theta_diiodo"], contact_angles["theta_water"],
-            contact_angles["theta_form"])
+        raise ValueError("Expected three angles: " + ", ".join(keys))
+    se = surface_energy_from_contact_angles(*angles, strict=True)
 
     if bacteria is None:
         bacteria = SurfaceEnergy(gamma_lw=37.8, gamma_plus=0.6, gamma_minus=46.5,

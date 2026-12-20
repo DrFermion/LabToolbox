@@ -1,5 +1,9 @@
 # growth_curve — Bacterial growth-curve fitting / 细菌生长曲线拟合
 
+> **Current source / 当前源码** — [Analysis contracts, changes and migration / 计算口径与迁移](../analysis-contracts.md).
+> This page also records historical behaviour. Where a baseline example differs, the migration notes apply. 本页保留历史基线；与当前实现不同处以迁移说明为准。
+> Non-finite values and nonpositive log inputs raise an error. Tables are sorted by time. 非有限值和非正对数输入报错；按时间稳定排序。
+
 > [← Module index](README.md) · [English](#english) · [中文](#中文)
 
 ## English
@@ -41,7 +45,7 @@ The module needs a table with exactly three columns (names are configurable only
 1. Load the table (`common.io_utils.load_table`), validate the three column names, drop NaNs, cast to float.
 2. For each model in `models = ("Gompertz", "Logistic", "Quadratic")`:
    * call `fit_curve(t, OD600, model_name)` → `scipy.optimize.curve_fit`, `maxfev=20000`, automatic initial guess when `p0 is None`;
-   * on any exception the model is silently skipped;
+   * skip a model if it is underdetermined, has undefined initial predictions or fails numerically; invalid data, unknown names and malformed `p0` raise an error;
    * compute R² from the fitted curve.
 3. Assemble the parameter table and sort by R² (descending).
 4. Plot both raw series (no fitted curves are drawn) and save the figure.
@@ -76,7 +80,7 @@ Gompertz: p0 = [1.1 · max(y), 0.5, x[argmax(y)]]
 Logistic: p0 = [1.1 · max(y), 0.5, x[len(x)//2]]
 ```
 
-No bounds are given to `curve_fit`; if `p0` is `None` SciPy uses its own default. Fitting is unweighted, in linear OD space, with all time points equally weighted.
+No bounds are given to `curve_fit`. Other models start at ones. An explicit `p0` must have one finite entry per fitted parameter. The fit is unweighted in the original observation space.
 
 ### Parameters and defaults
 
@@ -165,7 +169,7 @@ No bounds are given to `curve_fit`; if `p0` is `None` SciPy uses its own default
 1. 载入表格（`common.io_utils.load_table`），校验三个列名，去 NaN，转 float。
 2. 对 `models = ("Gompertz", "Logistic", "Quadratic")` 中每个模型：
    * 调 `fit_curve(t, OD600, model_name)` → `scipy.optimize.curve_fit`，`maxfev=20000`，`p0 is None` 时用自动初值；
-   * 任何异常都静默跳过该模型；
+   * 数据点不足、初始预测非有限或数值求解失败时跳过该模型；非法数据、未知模型及不合法的 `p0` 会报错；
    * 由拟合曲线计算 R²。
 3. 组装参数表并按 R² 降序排序。
 4. 画两条原始序列（**不画**拟合曲线），保存图。
@@ -200,7 +204,7 @@ Gompertz: p0 = [1.1 · max(y), 0.5, x[argmax(y)]]
 Logistic: p0 = [1.1 · max(y), 0.5, x[len(x)//2]]
 ```
 
-`curve_fit` 没有给边界；若 `p0` 为 `None` 则用 SciPy 默认初值。拟合无权重、在线性 OD 空间进行，所有时间点等权。
+`curve_fit` 不加边界，其他模型以全 1 启动。若显式指定 `p0`，每个参数要有一个有限初值。在原始观测尺度等权拟合。
 
 ### 参数与默认值
 

@@ -1,5 +1,9 @@
 # livedead_cellcounter — Automated LIVE/DEAD fluorescence counting / LIVE/DEAD 荧光图像细胞计数
 
+> **Current source / 当前源码** — [Analysis contracts, changes and migration / 计算口径与迁移](../analysis-contracts.md).
+> This page also records historical behaviour. Where a baseline example differs, the migration notes apply. 本页保留历史基线；与当前实现不同处以迁移说明为准。
+> Current summaries require both channels and keep strata separate. Type II uses repeat means; no fallback test. 当前完整通道对按层汇总；II 型检验改按重复均值，不回退为单因素。下文旧版缺失补零、合并、变换和标注规则不适用于新版。
+
 > [← Module index](README.md) · [English](#english) · [中文](#中文)
 
 ## English
@@ -100,7 +104,7 @@ Per image the macro:
 1. **Environment override** `LABTOOLBOX_IMAGEJ_DIR` — may point at an ImageJ folder containing `ij.jar`, or at a bundle root containing `imagej/` and `scripts/`.
 2. **Packaged bundle roots** (only when frozen): `<bundle>/imagej`, where `<bundle>` is `sys._MEIPASS` (PyInstaller 6 Windows onedir `_internal`; macOS `.app` `Contents/Frameworks`), the executable directory / its `_internal`, and the `.app` `Contents/Resources|Frameworks` variants.
 3. **Repository bundle**: `<repo>/imagej`, `<repo>/vendor/imagej`.
-4. **Legacy local installs**: `E:/ImageJ/ImageJ`, `F:/ImageJ/ImageJ`, `C:/Users/PC/Downloads/ImageJ`.
+4. **Legacy Windows installs**: `ImageJ/ImageJ` at the root of the source or app drive. Set `LABTOOLBOX_IMAGEJ_DIR` for other locations. Downloads folders are not searched.
 
 Java is taken from the ImageJ folder when present — Windows: `jre/bin/java.exe`, `jre/bin/java`, `jre/Contents/Home/bin/java`, `bin/java.exe`, `bin/java`; macOS: `jre/Contents/Home/bin/java` first, then the other layouts. The `java` on `PATH` is a development fallback only (a packaged build always carries its own JRE).
 
@@ -309,7 +313,7 @@ java -cp <ImageJ>/ij.jar ij.ImageJ -batch <宏> <参数文件>
 1. **环境变量覆盖** `LABTOOLBOX_IMAGEJ_DIR`——可指向含 `ij.jar` 的 ImageJ 目录，或指向含 `imagej/` 与 `scripts/` 的 bundle 根。
 2. **打包 bundle 根**（仅冻结版）：`<bundle>/imagej`，其中 `<bundle>` 为 `sys._MEIPASS`（PyInstaller 6 Windows onedir 的 `_internal`；macOS `.app` 的 `Contents/Frameworks`）、可执行文件目录及其 `_internal`、`.app` 的 `Contents/Resources|Frameworks` 变体。
 3. **仓库随包**：`<repo>/imagej`、`<repo>/vendor/imagej`。
-4. **旧本地安装**：`E:/ImageJ/ImageJ`、`F:/ImageJ/ImageJ`、`C:/Users/PC/Downloads/ImageJ`。
+4. **旧版 Windows 安装**：在源码或应用所在盘的根目录查找 `ImageJ/ImageJ`。其他位置请设置 `LABTOOLBOX_IMAGEJ_DIR`；不扫描下载文件夹。
 
 Java 优先取自 ImageJ 目录——Windows：`jre/bin/java.exe`、`jre/bin/java`、`jre/Contents/Home/bin/java`、`bin/java.exe`、`bin/java`；macOS：先 `jre/Contents/Home/bin/java`，再其他布局。`PATH` 里的 `java` 只是开发回退（打包版总是自带 JRE）。
 

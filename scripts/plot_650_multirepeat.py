@@ -45,7 +45,6 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-import textwrap
 
 import numpy as np
 import pandas as pd
@@ -56,6 +55,7 @@ from matplotlib.patches import Patch
 from matplotlib.ticker import FuncFormatter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from repeat_reporting import repeat_dirs, validate_sources
 import plot_650_repeat2 as base          # noqa: E402  (shared primitives / constants)
 
 SPECIES = base.SPECIES
@@ -78,13 +78,6 @@ MARKERS = ['o', 's', '^', 'D', 'v']
 # ---------------------------------------------------------------- helpers
 def norm(x):
     return x.replace('.', '').replace(' ', '').lower()
-
-
-def parse_rep(spec):
-    if '=' not in spec:
-        raise SystemExit('--rep wants "label=dir", got %r' % spec)
-    lbl, d = spec.split('=', 1)
-    return lbl.strip(), d.strip()
 
 
 def parse_trip(spec, n=3):
@@ -329,20 +322,18 @@ def main():
     MINPX = int(a.minpx)
     os.makedirs(a.out, exist_ok=True)
 
-    reps = [parse_rep(s) for s in a.rep]
-    if not reps:
-        raise SystemExit('need at least one --rep "label=dir"')
-    labels = [lb for lb, _ in reps]
+    dirs = repeat_dirs(a.rep)
+    validate_sources(dirs.values(), a.minpx, a.exclusions)
+    labels = list(dirs)
     focus = a.focus or labels[-1]
     if focus not in labels:
         raise SystemExit('--focus %r is not one of %s' % (focus, labels))
     # input order is kept for the combined figure (repeat 1, 2, 3 ...); --focus only picks
     # which repeat gets its own figure
-    dirs = dict(reps)
     EXCL = []
     if a.exclusions and os.path.isfile(a.exclusions):
         ex = pd.read_csv(a.exclusions, encoding='utf-8-sig')
-        ex['area'] = ex['area'].fillna('').astype(str)
+        ex['area'] = ex['area'].astype('string').fillna('')
         ex['field'] = pd.to_numeric(ex['field'], errors='coerce')
 
         def _area_str(v):
@@ -580,6 +571,8 @@ def main():
                 row['repeats'] = ','.join(have)
                 aa_rows.append(row)
     AA = pd.DataFrame(aa_rows)
+    # Borrowed or inferred controls are for display only, never formal reports.
+    AA['control_basis'] = 'preview' if borrows or viabs or infers else 'measured'
     AA.to_csv(os.path.join(a.out, '650nm_livedead_perrepeat_aa.csv'), index=False,
               encoding='utf-8-sig')
 

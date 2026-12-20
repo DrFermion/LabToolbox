@@ -14,12 +14,14 @@
 | `livedead` | LIVE/DEAD fluorescence statistics (viability %, two-way ANOVA) | pandas, statsmodels, openpyxl |
 | `livedead_cellcounter` | LIVE/DEAD fluorescence image cell counting (repeat/time/area, summary + ANOVA) | numpy, opencv, Pillow |
 | `contact_angle` | Contact angle / surface free energy (OWRK) | numpy, scipy |
-| `surfmetrics` | AFM/SEM height map → 3D + roughness (Sa/Sq/Sz) + surface area (Sdr) | numpy, scipy, tifffile, igor* |
-| `contact_schematic` | **AFM pipeline end step**: measured geometry (period / groove depth / pillar height) → 3D bacteria-on-texture schematic + contact-geometry figure | numpy, scipy, matplotlib, igor* |
+| `surfmetrics` | AFM/SEM height map → 3D + roughness (Sa/Sq/Sz) + surface area (Sdr) | numpy, scipy, tifffile, igor2* |
+| `contact_schematic` | **AFM pipeline end step**: measured geometry (period / groove depth / pillar height) → 3D bacteria-on-texture schematic + contact-geometry figure | numpy, scipy, matplotlib, igor2* |
 | `semtexture` | **Coupon-to-coupon consistency**: SEM period / orientation / coherence + tile-based ordered-area map + debris density + batch criteria (period CV, orientation SD, ICC) | numpy, scipy, pandas, matplotlib, Pillow |
 | `naming` | **Naming assistant**: folder/file names → structured fields (species/repeat/time/condition/channel/field) preview; rules first, optional user-supplied API or local model (OpenAI-compatible) fallback | stdlib only (no new dependency) |
 
-> *`igor` (Bruker .ibw direct read) must be installed from GitHub: `pip install "igor @ git+https://github.com/wking/igor"` (the PyPI `igor` package is an empty shell — do not install).
+> *Install the maintained `igor2` reader for `.ibw` with `pip install -e ".[surf]"`.
+
+> **Current source**: [Analysis contracts, units and migration](docs/analysis-contracts.md). Check with `python -m labtoolbox --version`.
 
 📚 **Per-module implementation documentation** (algorithms, formulas, parameters, limitations, references — English + 中文): [docs/modules/README.md](docs/modules/README.md).
 
@@ -53,7 +55,7 @@ python -m labtoolbox.gui
 labtoolbox --help
 labtoolbox growth-curve --data data/growth_Ecoli.xlsx
 labtoolbox lipss-dloa --folder data/sem_images/
-labtoolbox xdlvo --angles '{"theta_diiodo":48.2,"theta_water":72.3,"theta_form":61.5}'
+labtoolbox xdlvo --angles '{"theta_diiodo":48.2,"theta_water":72.3,"theta_form":60.0}'
 labtoolbox livedead --file data/livedead.xlsx
 labtoolbox contact-angle --theta1 72.3 --theta2 48.2
 labtoolbox surfmetrics --folder "AFM data dir" --output out   # batch: direct .ibw read
@@ -200,10 +202,10 @@ labtoolbox livedead-cellcounter <image_root> --use-ai         # naming assistant
 ## 🛠️ Building from Source
 
 ```bash
-pip install -e ".[build]"        # pyinstaller + igor (Bruker .ibw direct read)
+pip install -e ".[build]"        # pyinstaller + igor2 (Bruker .ibw direct read)
 python scripts/fetch_imagej.py   # ImageJ 1.54 + native Temurin 11 JRE -> vendor/imagej
 pyinstaller labtoolbox.spec --noconfirm
-python scripts/verify_bundle.py  # check dist contains imagej/ij.jar, JRE, macro, igor
+python scripts/verify_bundle.py  # check dist contains imagej/ij.jar, JRE, macro, igor2
 ```
 
 The macOS `Info.plist` version is taken from the git tag (`APP_VERSION`) or

@@ -1,5 +1,9 @@
 # LabToolbox documentation / LabToolbox 文档
 
+> **Current source / 当前源码** — [Analysis contracts, changes and migration / 计算口径与迁移](analysis-contracts.md).
+> This page also records historical behaviour. Where a baseline example differs, the migration notes apply. 本页保留历史基线；与当前实现不同处以迁移说明为准。
+> Ten commands / 十个子命令：`python -m labtoolbox --help` (includes `naming` / 含命名解析)。
+
 > [English](#english) · [中文](#中文) · [Module index](modules/README.md) · [Install guide](INSTALL.md)
 
 ## English
@@ -51,13 +55,13 @@ Every module page contains a complete `## English` section and a complete `## �
 pip install -e .                  # core dependencies
 pip install -e ".[image]"         # + OpenCV/Pillow (legacy counting engine)
 pip install -e ".[build]"         # + PyInstaller (local packaging)
-pip install "igor @ git+https://github.com/wking/igor"   # .ibw (Bruker AFM) direct read
+pip install -e ".[surf]"          # igor2 (.ibw)
 
-python -m labtoolbox.gui         # bilingual tkinter GUI — 9 tabs
-labtoolbox --help                # unified CLI — 9 subcommands:
+python -m labtoolbox.gui         # bilingual tkinter GUI — 10 tabs
+labtoolbox --help                # unified CLI — 10 subcommands:
                                  # growth-curve, lipss-dloa, sem-texture, xdlvo,
                                  # livedead, livedead-cellcounter, contact-angle,
-                                 # surfmetrics, schematic
+                                 # surfmetrics, schematic, naming
 ```
 
 Engine and font notes:
@@ -136,13 +140,13 @@ docs/
 pip install -e .                  # 核心依赖
 pip install -e ".[image]"         # + OpenCV/Pillow（旧计数引擎）
 pip install -e ".[build]"         # + PyInstaller（本地打包）
-pip install "igor @ git+https://github.com/wking/igor"   # 直读 .ibw（Bruker AFM）
+pip install -e ".[surf]"          # igor2 (.ibw)
 
-python -m labtoolbox.gui         # 中英双语 tkinter GUI —— 9 个标签页
-labtoolbox --help                # 统一 CLI —— 9 个子命令：
+python -m labtoolbox.gui         # 中英双语 tkinter GUI —— 10 个标签页
+labtoolbox --help                # 统一 CLI —— 10 个子命令：
                                  # growth-curve, lipss-dloa, sem-texture, xdlvo,
                                  # livedead, livedead-cellcounter, contact-angle,
-                                 # surfmetrics, schematic
+                                 # surfmetrics, schematic, naming
 ```
 
 引擎与字体说明：

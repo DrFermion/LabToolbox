@@ -1,5 +1,8 @@
 # xdlvo — XDLVO bacterial-adhesion prediction / XDLVO 细菌黏附预测
 
+> **Current source / 当前源码** — [Analysis contracts, changes and migration / 计算口径与迁移](../analysis-contracts.md).
+> This page also records historical behaviour. Where a baseline example differs, the migration notes apply. 本页保留历史基线；与当前实现不同处以迁移说明为准。
+
 > [← Module index](README.md) · [English](#english) · [中文](#中文)
 
 ## English
@@ -24,7 +27,7 @@ The sub-module `sei.py` extends the same physics to **rough topography** by Surf
 | `T_K` | float | `298.15` | Absolute temperature (K) |
 | `output_dir` | str | `output` | Output directory for the figure |
 
-The CLI passes contact angles as JSON: `labtoolbox xdlvo --angles '{"theta_diiodo":48.2,"theta_water":72.3,"theta_form":61.5}' --radius 500 --ionic 0.01 [--zeta-m ..] [--zeta-f ..]`. The GUI tab **🧫 XDLVO** exposes the three angles, radius and ionic strength (no zeta fields).
+The CLI passes contact angles as JSON: `labtoolbox xdlvo --angles '{"theta_diiodo":48.2,"theta_water":72.3,"theta_form":60.0}' --radius 500 --ionic 0.01 [--zeta-m ..] [--zeta-f ..]`. The GUI tab **🧫 XDLVO** exposes the three angles, radius and ionic strength (no zeta fields).
 
 ### Outputs
 
@@ -51,8 +54,8 @@ The figure plots `U_LW` (dashed blue), `U_AB` (dashed orange), `U_EL` (dashed gr
 2. **SFE from three liquids** — γ^LW from diiodomethane; γ^+, γ^- from the water/formamide pair solved as a 2×2 linear system; γ^AB = 2√(γ^+γ^-), γ^TOT = γ^LW + γ^AB.
 3. If `bacteria is None`, use the embedded *E. coli* SFE `(γ^LW, γ^+, γ^-) = (37.8, 0.6, 46.5) mJ/m²`; otherwise use the supplied object.
 4. **ΔG at contact** — LW and AB terms from the SFE components of material (`m`), bacterium (`f`) and water (`w`); if both zeta potentials are given, add the planar HHF electrostatic term `ΔG_EL(h0)`; `ΔG_ADH = ΔG_LW + ΔG_AB`, `ΔG_TOT = ΔG_ADH + ΔG_EL`.
-5. **Interaction-energy curve** `U(h)` for a sphere of radius `R` above a flat plate (Derjaguin approximation for LW/AB, HHF for EL), on `h = 0.15 … 25 nm` in 0.05 nm steps; energies in units of `kT`.
-6. **Profile analysis** — locate the highest local maximum (energy barrier) and the local minima (attached state(s)).
+5. **Interaction-energy curve** `U(h)` for a sphere of radius `R` above a flat plate (Derjaguin approximation for LW/AB, HHF for EL), on `h = 0.158 … 25 nm` in 0.05 nm steps; energies in units of `kT`.
+6. **Profile** — sampled maximum including endpoints, and sampled minima.
 7. Plot the components and save the figure; return everything.
 
 ### Algorithms and formulas
@@ -82,7 +85,7 @@ which is solved as the 2×2 system below; the module assembles `a11, a12 = √γ
 then `γ_S^+ = u²`, `γ_S^- = v²`, `γ_S^AB = 2√(γ_S^+ γ_S^-)`, `γ_S^TOT = γ_S^LW + γ_S^AB`.
 **Historical defect, fixed in the integration branch (commit `46bdd8f`):** at base commit `0e0508e` the formamide row was assembled as `a21 = √(γ_f^+)`, `a22 = √(γ_f^-)` instead of the vOCG-required `a21 = √(γ_f^-)`, `a22 = √(γ_f^+)`. Because the water row is symmetric (`γ_w^+ = γ_w^- = 25.5`), the solver then returned `γ_S^+` and `γ_S^-` **exchanged** — e.g. a surface with `(γ^LW, γ^+, γ^-) = (40, 1, 20)` mJ/m² came back as `(40, 20, 1)`.
 
-The integration branch fixes the row order and adds `tests/test_xdlvo_surface_energy.py` (run with `python -m unittest discover -s tests`): it round-trips three known surfaces (`(40, 1, 20)`, `(35, 0.1, 15)`, `(30, 5, 40)` mJ/m²) through forward and inverse vOCG to 1e-6 and pins the README example. With the fix, the README angles `48.2/72.3/61.5°` give `γ^LW = 35.2721`, `γ^+ = 0.00099`, `γ^- = 15.5236`, `γ^AB = 0.2479`, `γ^TOT = 35.5200 mJ/m²` — a physically sensible result (`γ^+` ≈ 0, so the acid–base term is small). `γ^LW` was never affected. The solver still squares negative square roots silently, so an unphysical contact-angle set can appear as a small positive component instead of raising.
+`run()` rejects negative vOCG roots. The historical input (48.2, 72.3, 61.5) has a negative acid root. Compatibility calls warn before returning its squared value; use `strict=True` for new analyses.
 
 #### Free energy of adhesion at contact distance `h0`
 
@@ -100,7 +103,7 @@ With zeta potentials (mV) the contact electrostatic term is the planar HHF expre
 ΔG_EL(h0) = (κ ε0 εr / 2) · [ (ζ_m² + ζ_f²)(1 − coth(κ h0)) + 2 ζ_m ζ_f csch(κ h0) ]
 ```
 
-where `κ` is in 1/nm and `ζ` in mV; the module's factor `1e6` converts the expression to mJ/m² (verified numerically against the SI evaluation).
+`electrostatics.py` converts `κ` from nm⁻¹ to m⁻¹ and the public potential inputs from mV to V. `planar_el` returns J/m²; `delta_g` multiplies by 1000 to report mJ/m².
 
 #### Debye length and water dielectric constant
 
@@ -125,7 +128,7 @@ with `ΔG` converted from mJ/m² to J/m² (`·1e-3`), lengths in m, `ψ` in V (`
 
 #### Barrier and minima (`analyze_profile`)
 
-* Barrier = the **highest local maximum** of `U_TOT` (linear scan, strict `>` neighbours); `None` if there is no local maximum (monotonic curve).
+* Barrier = the global sampled maximum if strictly above 0.5 kT; otherwise `None`. The smallest distance wins ties.
 * Minima = every local minimum of `U_TOT`; if the first grid point already rises (`U[0] < U[1]`), `(h_min, U[0])` is added as "primary". The first entry of the list is then always re-labelled `primary`, all others `secondary`. Note: with a monotonic attractive curve a single minimum at `h = 0.15 nm` is returned as the primary minimum; with an oscillating profile the label of the first minimum is forced to "primary" even if it is a secondary minimum.
 
 ### Parameters and defaults
@@ -139,18 +142,18 @@ Model constants (`xdlvo.PARAMS`):
 | `gamma_water_LW`, `gamma_water_plus`, `gamma_water_minus` | 21.8, 25.5, 25.5 mJ/m² | water vOCG components |
 | `h0` | 0.158 nm | minimum equilibrium separation at contact |
 | `lambda_ab` | 0.6 nm | decay length of AB interactions |
-| `hmin`, `hmax`, `dh` | 0.15, 25.0, 0.05 nm | separation grid for `U(h)` (498 points) |
+| `hmin`, `hmax`, `dh` | 0.158, 25.0, 0.05 nm | Both endpoints included; last step can be shorter |
 
 Probe-liquid table (`PROBE_LIQUIDS`, `(γ^LW, γ^+, γ^-)` mJ/m²): diiodomethane (50.8, 0, 0), water (21.8, 25.5, 25.5), formamide (39.0, 2.28, 39.6), glycerol (34.0, 3.92, 57.4), ethylene glycol (29.0, 1.92, 47.0). `run()` only uses the three angles it is given — the liquid parameters are fixed to diiodomethane/water/formamide.
 
 ### Implementation notes
 
-* Package `labtoolbox/xdlvo/`: `xdlvo.py` (210 lines), `sei.py` (135 lines). Dependencies: NumPy + matplotlib (Agg) only; no SciPy.
+* `xdlvo.py` and `sei.py` share `electrostatics.py`; probe properties are in `common/probes.py`.
 * `SurfaceEnergy` is a `@dataclass` with `gamma_lw`, `gamma_plus`, `gamma_minus`, `gamma_ab`, `gamma_total` and a formatted `__repr__`.
 * Public functions: `water_dielectric`, `debye_length`, `surface_energy_from_contact_angles`, `delta_g`, `interaction_energy`, `analyze_profile`, `run`; re-exported by `labtoolbox.xdlvo.__init__`.
-* The vOCG formamide-row fix of integration commit `46bdd8f` is regression-tested in `tests/test_xdlvo_surface_energy.py`; no other part of the numerical model changed.
+* `tests/test_xdlvo_surface_energy.py` covers probe order and the vOCG formamide row. `tests/test_xdlvo_interaction_profile.py` covers the energy grid and potentials.
 * The embedded default bacterium is constructed inline in `run()`: `SurfaceEnergy(37.8, 0.6, 46.5, 2√(0.6·46.5), 37.8+2√(0.6·46.5))` — **the source does not cite where these *E. coli* values come from**; they are literature-like defaults, and users should substitute strain-specific measurements.
-* Other probe liquids in `PROBE_LIQUIDS` (glycerol, ethylene glycol) are defined but not used by the three-liquid solver.
+* The low-level solver accepts other named polar probes via `liquid_water` and `liquid_form`. The default `run()` uses water and formamide.
 * CLI `labtoolbox xdlvo`; GUI tab **🧫 XDLVO**; the unified CLI registers `xdlvo` in `labtoolbox/cli.py`.
 
 #### `sei.py` — Surface Element Integration on real/synthetic topography
@@ -162,8 +165,8 @@ U = ∫∫ ΔG( h(x,y) ) dA
 ΔG_EL(h) = (κ ε0 εr/2) [ (ζ1² + ζ2²)(1 − coth κh) + 2 ζ1 ζ2 csch κh ]
 ```
 
-Functions: `dg_per_area(h_nm, dG, I_M=0.15, T_K=298.15, zeta_m=None, zeta_f=None)`; `sphere_lower(R_nm, n=None)` (lower hemisphere grid, `n = clip(4R, 200, 900)` samples per side, spacing `dx = 2R/(n−1)`); `sei_sphere_on_surface(R_nm, surf_z, I_M=0.15, dG=..., ...)` (terrain resampled nearest-neighbour onto the sphere grid; the sphere is shifted vertically so the minimum gap equals `h0`); `sei_sphere_on_flat(R_nm, ...)` (used as a self-check against the Derjaguin integral); `lipss_field(period_nm, depth_nm, size_nm=2000, n=400, angle_deg=0)` — analytic LIPSS topography `z = (depth/2)·sin(2πu/Λ)`, `u = x·cosθ + y·sinθ`; `sei_rod_on_surface(R_rod_nm, length_nm, surf_z, ...)` — a rod modelled as a chain of `max(3, round(L/R)+1)` spheres along x with cyclically shifted terrain (`np.roll`). Units: lengths nm, energies J, contact `ΔG` mJ/m².
-**Important unit quirk:** `dg_per_area` applies the HHF formula with ζ in **volts** (no `1e-3` conversion), unlike `delta_g`/`interaction_energy` which take mV. In the repository's scripts the SEI functions are called without zeta potentials (EL omitted), which avoids the ambiguity; do not mix the two zeta conventions.
+`sei_sphere_on_surface` and `sei_rod_on_surface` integrate the projected footprint once, using one non-penetration offset. For rods the input grid spans the total capsule length (x) and diameter (y). `sei_sphere_on_flat` uses the same quadrature.
+Inputs are in mV for `delta_g` and `interaction_energy`; `sei` accepts V by default or explicit `zeta_unit="mV"`. Supply the two potentials together or omit both.
 
 ### Assumptions, limitations and known quirks
 
@@ -172,15 +175,15 @@ Functions: `dg_per_area(h_nm, dG, I_M=0.15, T_K=298.15, zeta_m=None, zeta_f=None
 * **Flat, rigid, smooth surfaces** for `U(h)`; roughness requires the `sei.py` extension.
 * **`ΔG` constants are temperature-independent**; only the dielectric constant/Debye length depend on `T`.
 * **Default bacterium SFE is uncited** and geometry defaults (`R = 500 nm`) are generic — always supply measured strain zeta/SFE/radius for quantitative claims.
-* **Profile labels are heuristic**: `barrier` can be negative (below `kT = 0`), and the first minimum is force-labelled "primary".
+* **Minimum labels**: “primary” denotes the first sampled minimum, not necessarily contact.
 * `interaction_energy` arguments `radius_nm`, `I_M`, `T_K` are positional after `dG`; the `minima` entries contain NumPy floats (fine for plotting, not JSON-serialisable without conversion — `run()` converts `delta_g` values to `float` but not the profile).
 * `sei.py` grid resampling ignores the terrain's physical pixel size (it assumes the `surf_z` grid matches the sphere grid); this is adequate for the relative energy comparisons it is used for but not for absolute SEI energies of sparse terrains.
 
 ### QC and validation
 
-* `scripts/xdlvo_unit_check.py` compares the module's `U(h)` at contact with an independent analytic Derjaguin implementation for two chemistries (repulsive/attractive) and two radii (450 nm cell, 3.5 nm protein): PASS when the R ≥ 100 nm cases agree within 1%; the R = 3.5 nm O(λ/R) deviation is reported but not failed.
+* `scripts/xdlvo_unit_check.py` checks two synthetic chemistries with opposite contact signs and two radii. Independent expressions for LW + AB, the electrostatic term and the total are compared at 0.158 nm (in kT, relative tolerance 1e-9 and absolute tolerance 1e-10).
 * `tests/test_xdlvo_surface_energy.py` (integration branch) guards the corrected SFE solver: three forward/inverse vOCG round-trips at six-decimal precision plus the README-angle acid–base split; it was added together with fix `46bdd8f`.
-* Reproduced for this documentation at the base commit (Python 3.11 / NumPy 2.4; this interaction-energy code is unchanged by the fix) with `I = 0.15 M`, `T = 310.15 K`, ζ = (−25, −13) mV: `ΔG_LW = −4.897`, `ΔG_AB = 9.392`, `ΔG_EL = 0.00377`, `ΔG_ADH = 4.495 mJ/m²`; at the first grid point (`h = 0.15 nm`) `U_TOT = 3740.6 kT` equals the independent LW+AB analytic value plus the analytic EL value. `sei_sphere_on_flat` reproduces the numerical Derjaguin integral to 0.04%.
+* `tests/test_xdlvo_interaction_profile.py` covers the first grid point, threshold ties and failure of the check when the electrostatic component is corrupted. Agreement of two formulae is an implementation check, not an experiment.
 * No automated comparison against experimental adhesion data is built in; XDLVO predictions are thermodynamic tendencies, not measured adhesion forces.
 
 ### References
@@ -218,7 +221,7 @@ Functions: `dg_per_area(h_nm, dG, I_M=0.15, T_K=298.15, zeta_m=None, zeta_f=None
 | `T_K` | float | `298.15` | 绝对温度（K） |
 | `output_dir` | str | `output` | 图的输出目录 |
 
-命令行以 JSON 传接触角：`labtoolbox xdlvo --angles '{"theta_diiodo":48.2,"theta_water":72.3,"theta_form":61.5}' --radius 500 --ionic 0.01 [--zeta-m ..] [--zeta-f ..]`。GUI 标签页 **🧫 XDLVO** 暴露三个角度、半径与离子强度（无 zeta 输入框）。
+命令行以 JSON 传接触角：`labtoolbox xdlvo --angles '{"theta_diiodo":48.2,"theta_water":72.3,"theta_form":60.0}' --radius 500 --ionic 0.01 [--zeta-m ..] [--zeta-f ..]`。GUI 标签页 **🧫 XDLVO** 暴露三个角度、半径与离子强度（无 zeta 输入框）。
 
 ### 输出
 
@@ -245,8 +248,8 @@ Functions: `dg_per_area(h_nm, dG, I_M=0.15, T_K=298.15, zeta_m=None, zeta_f=None
 2. **三液求 SFE**——由二碘甲烷求 γ^LW；由水/甲酰胺两液解 2×2 线性方程组求 γ^+、γ^-；γ^AB = 2√(γ^+γ^-)，γ^TOT = γ^LW + γ^AB。
 3. 若 `bacteria is None`，用内嵌 *E. coli* SFE `(γ^LW, γ^+, γ^-) = (37.8, 0.6, 46.5) mJ/m²`，否则用传入对象。
 4. **接触处 ΔG**——由材料（`m`）、细菌（`f`）、水（`w`）的 SFE 分量算 LW 与 AB 项；若两个 zeta 都给，加入平面 HHF 静电项 `ΔG_EL(h0)`；`ΔG_ADH = ΔG_LW + ΔG_AB`，`ΔG_TOT = ΔG_ADH + ΔG_EL`。
-5. **相互作用能曲线** `U(h)`：半径 `R` 的球在平板上方（LW/AB 用 Derjaguin 近似、EL 用 HHF），`h = 0.15 … 25 nm`、步长 0.05 nm，能量单位 `kT`。
-6. **剖面分析**——找最高局部极大（能量势垒）与各局部极小（吸附态）。
+5. **相互作用能曲线** `U(h)`：半径 `R` 的球在平板上方（LW/AB 用 Derjaguin 近似、EL 用 HHF），`h = 0.158 … 25 nm`、步长 0.05 nm，能量单位 `kT`。
+6. **剖面分析**——含两端的全网格最高点与局部势阱。
 7. 画各分量并保存图；返回全部结果。
 
 ### 算法与公式
@@ -276,7 +279,7 @@ C_i = √(γ_S^+)·√(γ_Li^-) + √(γ_S^-)·√(γ_Li^+)          (i = 水, �
 然后 `γ_S^+ = u²`、`γ_S^- = v²`、`γ_S^AB = 2√(γ_S^+ γ_S^-)`、`γ_S^TOT = γ_S^LW + γ_S^AB`。
 **历史缺陷（已在集成分支 commit `46bdd8f` 修复）：** 基线 commit `0e0508e` 把甲酰胺行组装为 `a21 = √(γ_f^+)`、`a22 = √(γ_f^-)`，而 vOCG 方程要求 `a21 = √(γ_f^-)`、`a22 = √(γ_f^+)`。由于水行对称（`γ_w^+ = γ_w^- = 25.5`），求解器返回的 `γ_S^+` 与 `γ_S^-` 是**互换**的——例如 `(γ^LW, γ^+, γ^-) = (40, 1, 20)` mJ/m² 的表面会返回 `(40, 20, 1)`。
 
-集成分支修正了行序，并新增 `tests/test_xdlvo_surface_energy.py`（运行 `python -m unittest discover -s tests`）：用三组已知表面（`(40, 1, 20)`、`(35, 0.1, 15)`、`(30, 5, 40)` mJ/m²）做正/反 vOCG 往返，精度 1e-6，并钉住 README 示例。修复后 README 角度 `48.2/72.3/61.5°` 得到 `γ^LW = 35.2721`、`γ^+ = 0.00099`、`γ^- = 15.5236`、`γ^AB = 0.2479`、`γ^TOT = 35.5200 mJ/m²`——物理上合理（`γ^+` ≈ 0，酸碱项很小）。`γ^LW` 从来不受影响。求解器仍会静默平方负的平方根，因此非物理的接触角组合可能表现为一个小的正分量而不是报错。
+`run()` 拒收负根。历史输入 (48.2, 72.3, 61.5) 的酸性分量根为负，底层兼容调用平方前告警；新计算传 `strict=True`。
 
 #### 接触距离 `h0` 处的黏附自由能
 
@@ -294,7 +297,7 @@ C_i = √(γ_S^+)·√(γ_Li^-) + √(γ_S^-)·√(γ_Li^+)          (i = 水, �
 ΔG_EL(h0) = (κ ε0 εr / 2) · [ (ζ_m² + ζ_f²)(1 − coth(κ h0)) + 2 ζ_m ζ_f csch(κ h0) ]
 ```
 
-其中 `κ` 单位 1/nm、`ζ` 单位 mV；模块的 `1e6` 因子把该式换算为 mJ/m²（已与 SI 直接计算核对）。
+`electrostatics.py` 将 `κ` 从 nm⁻¹ 换成 m⁻¹，把公共入口的电位从 mV 换成 V。`planar_el` 返回 J/m²；`delta_g` 乘以 1000 后报告 mJ/m²。
 
 #### Debye 长度与水的介电常数
 
@@ -319,7 +322,7 @@ U_TOT = U_LW + U_AB + U_EL
 
 #### 势垒与势阱（`analyze_profile`）
 
-* 势垒 = `U_TOT` 的**最高局部极大**（线性扫描，严格 `>` 邻点）；不存在局部极大（单调曲线）时为 `None`。
+* 势垒取全网格最大值（含端点）；严格超过 0.5 kT 才报告，并列时取最小间距。
 * 势阱 = `U_TOT` 的所有局部极小；若首个网格点已上升（`U[0] < U[1]`），把 `(h_min, U[0])` 作为 "primary" 加入。随后列表第一项一律改标 `primary`，其余标 `secondary`。注意：单调吸引曲线会返回 `h = 0.15 nm` 处的单个 "primary" 极小；剖面有多个极小值时，第一项的 "primary" 标签是强制的，即使它实际上是次势阱。
 
 ### 参数与默认值
@@ -333,18 +336,18 @@ U_TOT = U_LW + U_AB + U_EL
 | `gamma_water_LW`, `gamma_water_plus`, `gamma_water_minus` | 21.8, 25.5, 25.5 mJ/m² | 水 vOCG 分量 |
 | `h0` | 0.158 nm | 接触处最小平衡间距 |
 | `lambda_ab` | 0.6 nm | AB 作用的衰减长度 |
-| `hmin`, `hmax`, `dh` | 0.15, 25.0, 0.05 nm | `U(h)` 的间距网格（498 点） |
+| `hmin`, `hmax`, `dh` | 0.158, 25.0, 0.05 nm | 含两端，最后一步可短于名义步长 |
 
 探测液体表（`PROBE_LIQUIDS`，`(γ^LW, γ^+, γ^-)` mJ/m²）：二碘甲烷 (50.8, 0, 0)、水 (21.8, 25.5, 25.5)、甲酰胺 (39.0, 2.28, 39.6)、甘油 (34.0, 3.92, 57.4)、乙二醇 (29.0, 1.92, 47.0)。`run()` 只用传入的三个角度，液体参数固定为二碘甲烷/水/甲酰胺。
 
 ### 实现说明
 
-* 包 `labtoolbox/xdlvo/`：`xdlvo.py`（210 行）、`sei.py`（135 行）。依赖仅 NumPy + matplotlib（Agg），不用 SciPy。
+* `xdlvo.py` 和 `sei.py` 共用 `electrostatics.py`；探针参数在 `common/probes.py`。
 * `SurfaceEnergy` 为 `@dataclass`，字段 `gamma_lw`、`gamma_plus`、`gamma_minus`、`gamma_ab`、`gamma_total`，带格式化 `__repr__`。
 * 公开函数：`water_dielectric`、`debye_length`、`surface_energy_from_contact_angles`、`delta_g`、`interaction_energy`、`analyze_profile`、`run`；由 `labtoolbox.xdlvo.__init__` 再导出。
-* 集成分支 commit `46bdd8f` 的 vOCG 甲酰胺行修正由 `tests/test_xdlvo_surface_energy.py` 回归测试守护；数值模型的其余部分未改动。
+* `tests/test_xdlvo_surface_energy.py` 覆盖探针顺序及甲酰胺行；`tests/test_xdlvo_interaction_profile.py` 覆盖能量网格与电位。
 * 内嵌默认细菌直接在 `run()` 里构造：`SurfaceEnergy(37.8, 0.6, 46.5, 2√(0.6·46.5), 37.8+2√(0.6·46.5))`——**源码没有注明这些 *E. coli* 值的出处**；它们是类文献默认值，定量使用时应替换为实测菌株参数。
-* `PROBE_LIQUIDS` 中的甘油、乙二醇虽已定义，但三液求解器不使用。
+* 底层求解器可通过 `liquid_water`、`liquid_form` 指定其他极性探针；`run()` 用水与甲酰胺。
 * 命令行 `labtoolbox xdlvo`；GUI 标签页 **🧫 XDLVO**；统一 CLI 在 `labtoolbox/cli.py` 注册 `xdlvo` 子命令。
 
 #### `sei.py`——真实/合成形貌上的表面单元积分
@@ -356,8 +359,8 @@ U = ∫∫ ΔG( h(x,y) ) dA
 ΔG_EL(h) = (κ ε0 εr/2) [ (ζ1² + ζ2²)(1 − coth κh) + 2 ζ1 ζ2 csch κh ]
 ```
 
-函数：`dg_per_area(h_nm, dG, I_M=0.15, T_K=298.15, zeta_m=None, zeta_f=None)`；`sphere_lower(R_nm, n=None)`（下半球网格，`n = clip(4R, 200, 900)` 每边采样点，间距 `dx = 2R/(n−1)`）；`sei_sphere_on_surface(R_nm, surf_z, I_M=0.15, dG=..., ...)`（地形最近邻重采样到球网格；竖直平移球使其最小间隙等于 `h0`）；`sei_sphere_on_flat(R_nm, ...)`（用作对 Derjaguin 积分的自检）；`lipss_field(period_nm, depth_nm, size_nm=2000, n=400, angle_deg=0)`——解析 LIPSS 形貌 `z = (depth/2)·sin(2πu/Λ)`，`u = x·cosθ + y·sinθ`；`sei_rod_on_surface(R_rod_nm, length_nm, surf_z, ...)`——杆状菌建模为沿 x 排列的 `max(3, round(L/R)+1)` 个球链，地形用 `np.roll` 循环平移。单位：长度 nm、能量 J、接触 `ΔG` mJ/m²。
-**重要单位怪癖：** `dg_per_area` 直接按 HHF 公式使用**伏特**单位的 ζ（没有 `1e-3` 换算），而 `delta_g`/`interaction_energy` 用 mV。仓库脚本调用 SEI 函数时都不传 zeta（省略 EL），从而避开歧义；不要把两种 zeta 约定混用。
+`sei_sphere_on_surface` 和 `sei_rod_on_surface` 对投影面积积分，每个投影点只计一次；整个刚体共享一个非穿透平移量。杆状网格覆盖总长 (x) 与直径 (y)，`sei_sphere_on_flat` 使用同一积分方式。
+`delta_g` 和 `interaction_energy` 的电位为 mV，`sei` 默认 V，也接受 `zeta_unit="mV"`。两项同时给定或同时省略。
 
 ### 假设、局限与已知怪癖
 
@@ -366,15 +369,15 @@ U = ∫∫ ΔG( h(x,y) ) dA
 * 对 `U(h)` 假设**平面、刚性、光滑表面**；粗糙度需用 `sei.py` 扩展。
 * **`ΔG` 常数与温度无关**；只有介电常数/Debye 长度随 `T` 变化。
 * **默认细菌 SFE 无出处**，几何默认值（`R = 500 nm`）也是通用值——定量结论务必提供实测菌株的 zeta/SFE/半径。
-* **剖面标签是启发式的**：`barrier` 可能为负（低于 `kT = 0`）；第一个极小被强制标为 "primary"。
+* **势阱标签**：第一个采样极小值标为 primary，未必位于接触处。
 * `interaction_energy` 的 `radius_nm`、`I_M`、`T_K` 在 `dG` 之后按位置传参；`minima` 元素含 NumPy 浮点（画图无碍，但未转换时不能直接 JSON 序列化——`run()` 只把 `delta_g` 的值转成了 `float`，未转 `profile`）。
 * `sei.py` 的网格重采样忽略地形的物理像素尺寸（假定 `surf_z` 网格与球网格一致）；用于相对能量比较足够，但不适合稀疏地形上的绝对 SEI 能量。
 
 ### 质控与验证
 
-* `scripts/xdlvo_unit_check.py` 把模块在接触处的 `U(h)` 与独立解析 Derjaguin 实现对比：两种化学（排斥/吸引）× 两个尺度（450 nm 细胞、3.5 nm 蛋白）；`R ≥ 100 nm` 的算例偏差 < 1% 判 PASS；`R = 3.5 nm` 的 O(λ/R) 偏差只报告不判失败。
+* `scripts/xdlvo_unit_check.py` 使用接触处符号相反的两组合成参数和两个半径。独立计算 LW + AB、静电项及总量，在 0.158 nm 比较（单位 kT，相对容差 1e-9，绝对容差 1e-10）。
 * `tests/test_xdlvo_surface_energy.py`（集成分支）守护修正后的 SFE 求解器：三组正/反 vOCG 往返（六位小数）加 README 角度的酸碱拆分；该测试与修复 `46bdd8f` 一同加入。
-* 本文档在基线上的核对（Python 3.11 / NumPy 2.4；相互作用能代码未受该修复影响，`I = 0.15 M`、`T = 310.15 K`、ζ = (−25, −13) mV）：`ΔG_LW = −4.897`、`ΔG_AB = 9.392`、`ΔG_EL = 0.00377`、`ΔG_ADH = 4.495 mJ/m²`；第一个网格点（`h = 0.15 nm`）`U_TOT = 3740.6 kT`，与独立 LW+AB 解析值加解析 EL 值一致。`sei_sphere_on_flat` 与数值 Derjaguin 积分吻合到 0.04%。
+* `tests/test_xdlvo_interaction_profile.py` 覆盖起点、阈值、并列峰以及为静电项注入错误时的自检。两条公式的符合是实现核对，不是实验验证。
 * 未内建与实验黏附数据的自动对比；XDLVO 预测的是热力学倾向，不是实测黏附力。
 
 ### 参考文献

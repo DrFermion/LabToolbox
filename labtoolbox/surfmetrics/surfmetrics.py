@@ -18,7 +18,6 @@
 """
 import os
 import re
-import sys
 import csv
 import glob
 
@@ -31,48 +30,27 @@ def load_heightmap(path, channel=None):
     channel 可以是索引, 也可以是名字 ("height" / "zsr") —— ZSR = ZSensor Retrace,
     表面粗糙度分析要求用这个通道 (Height Retrace 是被软件平滑过的)。
     """
-    if isinstance(channel, str):
-        channel = resolve_channel(path, channel)
     ext = os.path.splitext(path)[1].lower()
-    if ext in (".tif", ".tiff", ".png"):
+    if ext != ".ibw" and channel is not None:
+        raise ValueError("Channel selection is only available for IBW files")
+    if ext == ".png":
+        from PIL import Image
+        with Image.open(path) as image:
+            z = np.asarray(image, dtype=float)
+        return (z[:, :, 0] if z.ndim == 3 else z), None, None
+    if ext in (".tif", ".tiff"):
         import tifffile
-        z = tifffile.imread(path).astype(float)
-        if z.ndim == 3:
-            z = z[:, :, 0]
-        return z, None, None
+        with tifffile.TiffFile(path) as tif:
+            z = tif.pages[0].asarray().astype(float)
+        return (z[:, :, 0] if z.ndim == 3 else z), None, None
     if ext == ".ibw":  # Bruker/Igor binary wave — 直读 AFM 数据
-        from igor import binarywave
-        rec = binarywave.load(path)
-        w = rec["wave"]
-        data = np.array(w["wData"])
-        labels = w.get("labels") or []
-        flat = [l for grp in labels for l in (grp if isinstance(grp, list) else [grp])]
-        names = [(l.decode("utf-8", errors="ignore") if isinstance(l, bytes) else str(l))
-                 for l in flat if l]
-        ch_sel = channel
+        w = _read_wave(path)
+        data = np.asarray(w["wData"])
         if data.ndim == 3:
-            if ch_sel is None:
-                # 通道优先级 (2026-09-15 导师定规): ZSensor Retrace (ZSR) > Height Retrace > 首个有数据
-                # ZSR 是压电传感器原始反馈 (未滤波未展平), 表面粗糙度分析必须用它; Height 被软件平滑过,
-                # 起伏会被系统性低估。要用旧口径: 显式给 channel="height" / --channel height。
-                for want in ("zsensor", "height"):
-                    for i, nm in enumerate(names):
-                        if want in nm.lower():
-                            ch_sel = i
-                            break
-                    if ch_sel is not None:
-                        break
-                if ch_sel is None:
-                    stds = [float(data[:, :, i].std()) for i in range(data.shape[2])]
-                    alive = [i for i, s in enumerate(stds) if s > 1e-9]
-                    if alive:
-                        ch_sel = alive[0]
-                        print(f"⚠️  未找到高度通道, 使用首个有数据通道 "
-                              f"{names[ch_sel] if ch_sel < len(names) else ch_sel} (非高度, 结果仅作形貌参考)")
-                    else:
-                        raise ValueError("所有通道均无数据")
+            names = _wave_names(w)
+            ch_sel = _select_channel(names, channel, path)
             z = data[:, :, ch_sel].astype(float)
-            nm = names[ch_sel] if ch_sel < len(names) else f"ch{ch_sel}"
+            nm = names[ch_sel] or f"ch{ch_sel}"
             # Bruker .ibw 高度通道原始单位是"米" → 按量级自动转 nm
             sd = float(z.std())
             if 1e-12 < sd < 1e-4:
@@ -82,9 +60,12 @@ def load_heightmap(path, channel=None):
                 print(f"    通道: {nm} (std={sd:.2f}, 视为已用 nm 或相对单位)")
             if z.std() < 1e-3:
                 raise ValueError(f"{nm} 通道转换后仍无有效高度数据")
-        else:
+        elif data.ndim == 2:
+            _select_channel([], channel, path)
             z = data.astype(float)
-        note = (w.get("note") or b"").decode("utf-8", errors="ignore")
+        else:
+            raise ValueError("Expected a two-dimensional or multichannel IBW height map")
+        note = _wave_note(w)
         m = re.search(r"ScanSize:\s*([0-9.eE+-]+)", note)
         px = py = None
         if m:
@@ -92,26 +73,34 @@ def load_heightmap(path, channel=None):
             n = max(z.shape)
             px = py = scan_m * 1e9 / n  # nm/px
         return z, px, py
-    data = np.loadtxt(path, ndmin=2)
-    if data.shape[1] == 3:  # x,y,z 三列 → 转矩阵
-        xs = np.unique(data[:, 0])
-        ys = np.unique(data[:, 1])
-        z = data[:, 2].reshape(len(ys), len(xs))
+    data = np.loadtxt(path, ndmin=2, delimiter="," if ext == ".csv" else None)
+    if data.shape[1] == 3:  # x,y,z rows may arrive in arbitrary scan order
+        xs, xi = np.unique(data[:, 0], return_inverse=True)
+        ys, yi = np.unique(data[:, 1], return_inverse=True)
+        if (not np.isfinite(data).all() or len(xs) * len(ys) != len(data)
+                or len(np.unique(yi * len(xs) + xi)) != len(data)):
+            raise ValueError("Expected a complete rectangular XYZ grid without duplicates")
+        z = np.empty((len(ys), len(xs)))
+        z[yi, xi] = data[:, 2]
         return z, None, None
     return data, None, None  # 纯高度矩阵
 
 
 def surface_metrics(z, px, py):
     """z: 高度矩阵 (nm), px/py: 像素尺寸 (nm). 返回 dict"""
-    z = z.astype(float)
+    z = np.asarray(z, dtype=float)
+    if z.ndim != 2 or min(z.shape) < 2 or not np.isfinite(z).all():
+        raise ValueError("Expected a finite 2D height map of at least 2 × 2 pixels")
+    if not np.isfinite([px, py]).all() or min(px, py) <= 0:
+        raise ValueError("Pixel pitches must be positive finite values")
     zc = z - z.mean()
     Sa = float(np.abs(zc).mean())
     Sq = float(np.sqrt((zc ** 2).mean()))
     Sz = float(z.max() - z.min())
     # --- Sdr: 相邻像素三角剖分 (ISO 25178 标准做法) ---
     h, w = z.shape
-    dz10 = z[1:, :-1] - z[:-1, :-1]  # 向右高度差
-    dz01 = z[:-1, 1:] - z[:-1, :-1]  # 向下高度差
+    dz10 = z[:-1, 1:] - z[:-1, :-1]  # x: columns
+    dz01 = z[1:, :-1] - z[:-1, :-1]  # y: rows
     dz11 = z[1:, 1:] - z[:-1, :-1]   # 对角高度差
     a1 = np.stack([np.full_like(dz10, px), np.zeros_like(dz10), dz10], -1)
     b1 = np.stack([np.full_like(dz11, px), np.full_like(dz11, py), dz11], -1)
@@ -536,8 +525,8 @@ def plot_grid(files_data, out, title=None, z_mode="auto"):
         elif z_mode != "real":
             k = float(z_mode)
         X, Y = np.meshgrid(np.arange(w) * px / 1000.0, np.arange(h) * py / 1000.0)
-        surf = ax.plot_surface(X, Y, z, cmap="viridis", linewidth=0,
-                               antialiased=True, rstride=1, cstride=1)
+        ax.plot_surface(X, Y, z, cmap="viridis", linewidth=0,
+                        antialiased=True, rstride=1, cstride=1)
         ax.set_box_aspect((xr, yr, zr / 1000.0 * k))
         hidden = _apply_z_ticks(ax, z, xr, yr, zr, k)      # 网格每格也要收 z 刻度, 否则一排数字互叠
         ax.set_title("{}\\nSa={:.2f} nm | Sq={:.2f} nm | Sdr={:.2f}%".format(
@@ -615,44 +604,72 @@ def _profile_cells(r):
             fmt("stripe_period_nm", 1), fmt("stripe_strength", 2)]
 
 
-def channel_names(path):
-    """通道名列表 (labels 优先, 空则退回 wave_note 的 ChannelNDataType)."""
-    ext = os.path.splitext(path)[1].lower()
-    if ext != ".ibw":
+def _read_wave(path):
+    try:
+        from igor2 import binarywave
+    except ImportError as exc:
+        raise ImportError("IBW support requires labtoolbox[surf] (igor2)") from exc
+    return binarywave.load(os.fspath(path))["wave"]
+
+
+def _wave_note(wave):
+    note = wave.get("note") or b""
+    return note.decode("utf-8", "ignore") if isinstance(note, bytes) else note
+
+
+def _wave_names(wave):
+    """The third Igor dimension holds a dimension label followed by channel labels."""
+    data = wave["wData"]
+    if data.ndim != 3:
         return []
-    from igor import binarywave
-    w = binarywave.load(path)["wave"]
-    labels = w.get("labels") or []
-    flat = [l for grp in labels for l in (grp if isinstance(grp, list) else [grp])]
-    names = [(l.decode("utf-8", "ignore") if isinstance(l, bytes) else str(l)).strip()
-             for l in flat if l]
-    if not any(names):
-        note = w.get("note") or b""
-        if isinstance(note, bytes):
-            note = note.decode("utf-8", "ignore")
-        names = [d for _i, d in re.findall(r"Channel(\d+)DataType:\s*([A-Za-z]+)", note)]
+    count = data.shape[2]
+    labels = wave.get("labels") or []
+    names = list(labels[2]) if len(labels) > 2 else []
+    if len(names) == count + 1:
+        names = names[1:]
+    names = [(n.decode("utf-8", "ignore") if isinstance(n, bytes) else str(n)).strip()
+             for n in names[:count]]
+    names += [""] * (count - len(names))
+    entries = re.findall(r"Channel(\d+)DataType:\s*([A-Za-z]+)", _wave_note(wave))
+    base = 0 if any(i == "0" for i, _ in entries) else 1
+    for number, name in entries:
+        index = int(number) - base
+        if 0 <= index < count and not names[index] and name != "None":
+            names[index] = name
     return names
 
 
-def resolve_channel(path, want):
-    """把通道名/别名换成索引. want: "height" / "zsr"/"zsensor" / 索引(int 直接返回).
+def channel_names(path):
+    if os.path.splitext(path)[1].lower() != ".ibw":
+        return []
+    return _wave_names(_read_wave(path))
 
-    ZSR = ZSensor Retrace (压电传感器原始反馈, 未滤波未展平) —— 表面粗糙度分析要求用这个通道,
-    而不是软件处理过的 Height Retrace (后者已被平滑, 起伏会被低估)。labels 常为空, 所以
-    channel_names() 会退回 wave_note 的 ChannelNDataType 表。
-    """
-    if want is None or isinstance(want, int):
-        return want
-    key = str(want).strip().lower()
-    alias = {"zsr": "zsensor", "zsensor": "zsensor", "zs": "zsensor",
-             "zsensorretrace": "zsensor", "height": "height",
-             "heightretrace": "height"}
-    key = alias.get(key, key)
-    names = [n.lower() for n in channel_names(path)]
-    for i, n in enumerate(names):
-        if key in n:
-            return i
-    raise ValueError(f"{os.path.basename(path)}: 找不到通道 {want!r} (实际通道: {names})")
+
+def _select_channel(names, want, path):
+    if not names and want is None:
+        return None
+    if os.path.splitext(path)[1].lower() != ".ibw":
+        raise ValueError("Channel selection is only available for IBW files")
+    if isinstance(want, (int, np.integer)) and not isinstance(want, bool):
+        if not names and want == 0:  # a two-dimensional wave has one unnamed plane
+            return 0
+        if 0 <= want < len(names):
+            return int(want)
+        raise ValueError(f"{path}: 通道索引越界: {want}")
+    key = "zsr" if want is None else str(want).lower().strip()
+    aliases = {"zsr": ("zsensorretrace", "zsensor"), "height": ("heightretrace", "height")}
+    if key in ("zs", "zsensor", "zsensorretrace"):
+        key = "zsr"
+    normalized = [n.lower().replace(" ", "") for n in names]
+    for name in aliases.get(key, (key,)):
+        if name and name in normalized:
+            return normalized.index(name)
+    raise ValueError(f"{os.path.basename(path)}: 找不到通道 {key!r} (实际通道: {names})")
+
+
+def resolve_channel(path, want):
+    """Return the channel number for this file only; auto means ZSensor Retrace."""
+    return _select_channel(channel_names(path), want, path)
 
 
 def plane_subtract(z):
@@ -728,36 +745,40 @@ def run(file=None, folder=None, channel=None, px=None, py=None, output_dir="outp
     if not paths:
         raise FileNotFoundError("未找到输入文件")
 
-    names0 = channel_names(paths[0]) if paths else []
-    zs_idx = next((i for i, n in enumerate(names0) if "zsensor" in n.lower()), None)
-    ch_int = channel
-    if isinstance(channel, str):
-        resolved = {resolve_channel(p, channel) for p in paths}
-        if len(resolved) != 1:
-            raise ValueError(f"通道 {channel!r} 在不同文件里的索引不一致: {sorted(resolved)}")
-        ch_int = resolved.pop()
-        print(f"  通道: {channel} → 索引 {ch_int} ({channel_names(paths[0])})")
-
-    if ch_int is None and zs_idx is not None:
-        ch_int = zs_idx          # 自动 = ZSR, 显式传给 Gwyddion 内核 (否则它会自己去挑 Height)
-        print(f"  自动选通道 → ZSR 索引 {zs_idx} ({names0[zs_idx] if zs_idx < len(names0) else ''})")
-    # ZSR (未滤波未展平) 默认走 2D 平面扣除 + 去尖峰; 显式 True/False 覆盖
-    auto_zs = (ch_int == zs_idx) if ch_int is not None else (zs_idx is not None)
+    stems = [os.path.normcase(os.path.splitext(os.path.basename(p))[0]) for p in paths]
+    if len(set(stems)) != len(paths):
+        raise ValueError("Duplicate output stem: analyse these files in separate output folders")
+    if backend not in ("python", "gwyddion"):
+        raise ValueError(f"Unknown backend: {backend}")
+    if any(v is not None and (not np.isfinite(v) or v <= 0) for v in (px, py)):
+        raise ValueError("Pixel pitches must be positive and finite")
+    # Validate every file before handing a common index to either backend.
+    selections = set()
+    for p in paths:
+        names = channel_names(p)
+        index = _select_channel(names, channel, p)
+        is_zsr = bool(names) and names[index].lower().replace(" ", "") in ("zsensorretrace", "zsensor")
+        selections.add((index, is_zsr))
+    if len(selections) != 1:
+        raise ValueError(f"通道 {channel!r} 在不同文件里的索引或类型不一致: {selections}")
+    ch_int, auto_zs = selections.pop()
     if plane is None:
         plane = auto_zs
     if despike is None:
         despike = auto_zs
     if auto_zs:
-        print(f"  ZSR 通道 (索引 {zs_idx}) → 平面扣除={plane} 去尖峰={despike}")
+        print(f"  ZSR 通道 (索引 {ch_int}) → 平面扣除={plane} 去尖峰={despike}")
 
     results, figures, grid_data = [], [], []
     if backend == "gwyddion":
         # ---- Gwyddion 内核后端: 数值来自真·Gwyddion (level + 统计) ----
         gwy_rows = gwy_batch_wsl(paths, level=level, channel=ch_int)
         gwy_by_file = {r["file"]: r for r in gwy_rows}
+        if len(gwy_rows) != len(paths) or set(gwy_by_file) != {os.path.basename(p) for p in paths}:
+            raise ValueError("Gwyddion returned missing, duplicate or unexpected files")
         for p in paths:
             name = os.path.splitext(os.path.basename(p))[0]
-            g = gwy_by_file.get(os.path.basename(p), {})
+            g = gwy_by_file[os.path.basename(p)]
             z, px_h, py_h = load_heightmap(p, channel=ch_int)
             if plane:
                 z = plane_subtract(z)

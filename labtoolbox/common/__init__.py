@@ -1,10 +1,19 @@
 # -*- coding: utf-8 -*-
 """共享工具: 文件 IO, 拟合, 统计, 绘图"""
-from .io_utils import load_table, save_figure, ensure_output_dir
-from .fitting import fit_curve, model_dict
-from .stats import anova_two_way, summarize
+from importlib import import_module
 
-__all__ = [
-    "load_table", "save_figure", "ensure_output_dir",
-    "fit_curve", "model_dict", "anova_two_way", "summarize",
-]
+# Parsing --help and --version must not load a numerical or plotting runtime.
+_EXPORTS = {
+    "load_table": "io_utils", "save_figure": "io_utils", "ensure_output_dir": "io_utils",
+    "fit_curve": "fitting", "model_dict": "fitting",
+    "anova_two_way": "stats", "summarize": "stats",
+}
+__all__ = list(_EXPORTS)
+
+
+def __getattr__(name):
+    if name not in _EXPORTS:
+        raise AttributeError(name)
+    value = getattr(import_module(f".{_EXPORTS[name]}", __name__), name)
+    globals()[name] = value
+    return value

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """XDLVO–SEI: 在真实/合成地形上做 Surface Element Integration.
 
-物理定义 (与 Wang et al. 2026, Materials & Design 263, 115626, §2.7 一致):
+本实现的面积权重为平面投影面积，非历史 capsule 脚本的曲面面积:
     每个表面单元 dA 上, 局部间距 h(x,y) 处的单位面积自由能 ΔG(h),
     总相互作用能 U = ∫∫ ΔG(h(x,y)) dA
 单位: 长度 nm, 能量 J, ΔG 接触值 mJ/m².
@@ -15,15 +15,21 @@ from __future__ import annotations
 
 import numpy as np
 
-from .xdlvo import PARAMS, PHYS, debye_length, delta_g, water_dielectric
+from .electrostatics import electrolyte, planar_el
+from .xdlvo import PARAMS
 
 H0 = PARAMS["h0"]              # 接触间距 (nm)
 
 
-def dg_per_area(h_nm, dG, I_M=0.15, T_K=298.15, zeta_m=None, zeta_f=None):
-    """单位面积自由能 ΔG(h) [J/m²]。h_nm 可为数组。"""
+def dg_per_area(h_nm, dG, I_M=0.15, T_K=298.15, zeta_m=None, zeta_f=None, *, zeta_unit="V"):
+    """单位面积自由能 ΔG(h) [J/m²]。SEI 默认 ζ 为 V；mV 输入须显式指定。"""
+    medium = electrolyte(I_M, T_K, zeta_m, zeta_f, zeta_unit)
     h = np.asarray(h_nm, dtype=float)
-    h = np.clip(h, H0, None)
+    if not np.isfinite(h).all():
+        raise ValueError("Non-finite separation")
+    if np.any(h < H0 - 1e-12):
+        raise ValueError("Separation below contact distance")
+    h = np.maximum(h, H0)  # floating-point roundoff only
     out = np.zeros_like(h)
     # LW: ΔG(h0)*(h0/h)^2  (mJ/m² → J/m²)
     out += (dG["LW"] * (H0 / h) ** 2) * 1e-3
@@ -31,22 +37,24 @@ def dg_per_area(h_nm, dG, I_M=0.15, T_K=298.15, zeta_m=None, zeta_f=None):
     lam = PARAMS["lambda_ab"]
     out += (dG["AB"] * np.exp((H0 - h) / lam)) * 1e-3
     # EL
-    if zeta_m is not None and zeta_f is not None and I_M:
-        kappa = debye_length(I_M, T_K)          # 1/nm
-        eps_r = water_dielectric(T_K)
-        kh = np.clip(kappa * h, 1e-9, None)
-        coth = 1.0 / np.tanh(kh)
-        csch = 1.0 / np.sinh(kh)
-        out += (kappa * PHYS["eps0"] * eps_r / 2.0) * (
-            (zeta_m ** 2 + zeta_f ** 2) * (1 - coth) + 2 * zeta_m * zeta_f * csch) * 1e9
+    if medium is not None:
+        out += planar_el(h, medium)
     return out
+
+
+def _grid_size(R_nm, n):
+    if not np.isfinite(R_nm) or R_nm <= 0:
+        raise ValueError("R_nm must be positive and finite")
+    if n is None:
+        n = int(np.clip(4 * R_nm, 200, 900))
+    if not isinstance(n, (int, np.integer)) or n < 3:
+        raise ValueError("n must be an integer >= 3")
+    return n
 
 
 def sphere_lower(R_nm, n=None):
     """返回球下表面高度场 (相对球心): z = -sqrt(R^2-r^2) 的网格与坐标."""
-    if n is None:
-        n = int(np.clip(4 * R_nm, 200, 900))
-    ax = np.linspace(-R_nm, R_nm, n)
+    ax = np.linspace(-R_nm, R_nm, _grid_size(R_nm, n))
     X, Y = np.meshgrid(ax, ax)
     rr2 = X ** 2 + Y ** 2
     mask = rr2 <= R_nm ** 2
@@ -57,7 +65,7 @@ def sphere_lower(R_nm, n=None):
 
 
 def sei_sphere_on_surface(R_nm, surf_z, I_M=0.15, dG=None, T_K=298.15,
-                          zeta_m=None, zeta_f=None, n=None):
+                          zeta_m=None, zeta_f=None, n=None, *, zeta_unit="V"):
     """球在起伏地形上的 SEI 总能量 [J]。
 
     surf_z: 2D 高度场 [nm], 网格间距假定与球网格一致 (最近邻采样)。
@@ -65,33 +73,31 @@ def sei_sphere_on_surface(R_nm, surf_z, I_M=0.15, dG=None, T_K=298.15,
     """
     if dG is None:
         raise ValueError("需要 dG (来自 delta_g())")
-    X, Y, Zs, dx, mask = sphere_lower(R_nm, n=n)
-    # 地形最近邻重采样到球网格
-    ny, nx = surf_z.shape
-    ax = np.linspace(-R_nm, R_nm, Zs.shape[0])
-    ys = np.linspace(0, ny - 1, Zs.shape[0]).astype(int)
-    xs = np.linspace(0, nx - 1, Zs.shape[1]).astype(int)
-    z_s = surf_z[np.ix_(ys, xs)]
-    # 让球刚好接触最高点: h_min = H0
-    gap_raw = Zs - z_s
-    hmin = np.nanmin(gap_raw[mask])
-    shift = (H0 - hmin)
-    h = gap_raw + shift
-    h_flat = h[mask]
-    dA = (dx * 1e-9) ** 2                      # m²
-    g = dg_per_area(h_flat, dG, I_M=I_M, T_K=T_K, zeta_m=zeta_m, zeta_f=zeta_f)  # J/m²
-    return float(np.sum(g) * dA)
+    _, _, lower, dx, mask = sphere_lower(R_nm, n=n)
+    return _projected_integral(lower, mask, dx, dx, surf_z, dG, I_M, T_K, zeta_m, zeta_f, zeta_unit)
 
 
-def sei_sphere_on_flat(R_nm, I_M=0.15, dG=None, T_K=298.15, zeta_m=None, zeta_f=None, n=None):
-    """平面上的球 (SEI 解析积分, 用于自检)。"""
-    X, Y, Zs, dx, mask = sphere_lower(R_nm, n=n)
-    # 注意: Zs 在半球外为 NaN → 必须用 nanmin, 否则整个积分变成 NaN (2026-09-24 修复)
-    h = (Zs - np.nanmin(Zs)) + H0
-    h_flat = h[mask]
-    dA = (dx * 1e-9) ** 2
-    g = dg_per_area(h_flat, dG, I_M=I_M, T_K=T_K, zeta_m=zeta_m, zeta_f=zeta_f)
-    return float(np.sum(g) * dA)
+def _projected_integral(lower, mask, dx, dy, surf_z, dG, I_M, T_K, zeta_m, zeta_f, unit):
+    """One rigid translation for the entire body. The height map spans its footprint."""
+    surface = np.asarray(surf_z, dtype=float)
+    if surface.ndim != 2 or not surface.size:
+        raise ValueError("Expected a non-empty 2D height map")
+    ny, nx = surface.shape
+    ys = np.rint(np.linspace(0, ny - 1, lower.shape[0])).astype(int)
+    xs = np.rint(np.linspace(0, nx - 1, lower.shape[1])).astype(int)
+    gap = lower[mask] - surface[np.ix_(ys, xs)][mask]
+    if not np.isfinite(gap).all():
+        raise ValueError("Non-finite heights inside the projected footprint")
+    h = (gap - gap.min()) + H0
+    density = dg_per_area(h, dG, I_M, T_K, zeta_m, zeta_f, zeta_unit=unit)
+    return float(np.sum(density) * dx * dy * 1e-18)
+
+
+def sei_sphere_on_flat(R_nm, I_M=0.15, dG=None, T_K=298.15, zeta_m=None, zeta_f=None,
+                       n=None, *, zeta_unit="V"):
+    """球在平面上的数值 SEI，使用与起伏表面相同的投影面积和接触定义。"""
+    return sei_sphere_on_surface(R_nm, np.zeros((1, 1)), I_M, dG, T_K, zeta_m, zeta_f,
+                                 n, zeta_unit=zeta_unit)
 
 
 def lipss_field(period_nm, depth_nm, size_nm=2000.0, n=400, angle_deg=0.0):
@@ -105,30 +111,28 @@ def lipss_field(period_nm, depth_nm, size_nm=2000.0, n=400, angle_deg=0.0):
 
 
 def sei_rod_on_surface(R_rod_nm, length_nm, surf_z, I_M=0.15, dG=None, T_K=298.15,
-                       zeta_m=None, zeta_f=None, n_per_sphere=None):
-    """杆状菌: 球链近似 (沿长轴排 N 个半径 R 的球, 间距 = R), 返回每根杆的总能量 (J)."""
+                       zeta_m=None, zeta_f=None, n_per_sphere=None, *, zeta_unit="V"):
+    """Rigid capsule along x. surf_z spans length_nm × diameter, in nm.
+
+    n_per_sphere is the number of grid points across the diameter. The two
+    ends and the cylindrical section occupy disjoint parts of one projection.
+    This replaces the overlapping, independently positioned chain of spheres.
+    """
     if dG is None:
         raise ValueError("需要 dG")
-    R = R_rod_nm
-    n_sphere = max(3, int(round(length_nm / R)) + 1)
-    centres = np.linspace(-(length_nm - 2 * R) / 2.0, (length_nm - 2 * R) / 2.0, n_sphere)
-    tot = 0.0
-    X, Y, Zs, dx, mask = sphere_lower(R, n=n_per_sphere)
-    dA = (dx * 1e-9) ** 2
-    ny, nx = surf_z.shape
-    ys = np.linspace(0, ny - 1, Zs.shape[0]).astype(int)
-    xs = np.linspace(0, nx - 1, Zs.shape[1]).astype(int)
-    z_s0 = surf_z[np.ix_(ys, xs)]
-    for c in centres:
-        # 沿 x 轴平移地形 (周期性外推用 np.roll)
-        shift_px = int(round(c / (2 * R) * (Zs.shape[1] - 1)))
-        z_s = np.roll(z_s0, shift_px, axis=1)
-        gap_raw = Zs - z_s
-        hmin = np.nanmin(gap_raw[mask])
-        h = gap_raw + (H0 - hmin)
-        g = dg_per_area(h[mask], dG, I_M=I_M, T_K=T_K, zeta_m=zeta_m, zeta_f=zeta_f)
-        tot += float(np.sum(g) * dA)
-    return tot
+    r = R_rod_nm
+    n = _grid_size(r, n_per_sphere)
+    if not np.isfinite(length_nm) or length_nm < 2 * r:
+        raise ValueError("Expected length >= diameter")
+    half = length_nm / 2
+    x = np.linspace(-half, half, round((n - 1) * half / r) + 1)
+    y = np.linspace(-r, r, n)
+    axial = np.maximum(np.abs(x) - (half - r), 0.)
+    r2 = axial**2 + y[:, None]**2
+    mask = r2 <= r**2
+    lower = -np.sqrt(np.maximum(0., r**2 - r2))
+    return _projected_integral(lower, mask, x[1] - x[0], y[1] - y[0], surf_z, dG, I_M, T_K,
+                               zeta_m, zeta_f, zeta_unit)
 
 
 __all__ = ["dg_per_area", "sei_sphere_on_surface", "sei_sphere_on_flat",

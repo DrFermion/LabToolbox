@@ -2,7 +2,6 @@
 """文件 IO 工具"""
 import os
 
-import numpy as np
 import pandas as pd
 
 
@@ -13,12 +12,8 @@ def load_table(path, sheet=None):
         raise FileNotFoundError(f"文件不存在: {path}")
     ext = os.path.splitext(path)[1].lower()
     if ext in (".xlsx", ".xls"):
-        df = pd.read_excel(path, sheet_name=sheet)
-        # pd.read_excel 可能返回 dict (多 sheet); 取第一个
-        if isinstance(df, dict):
-            sheet = sheet or next(iter(df))
-            df = df[sheet]
-        return df
+        # sheet_name=None asks pandas to load every sheet into a dict.
+        return pd.read_excel(path, sheet_name=0 if sheet is None else sheet)
     elif ext == ".csv":
         return pd.read_csv(path, encoding="utf-8-sig")
     else:

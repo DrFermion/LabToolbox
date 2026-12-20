@@ -4,13 +4,8 @@ import argparse
 import json
 import sys
 
-
-def _channel_arg(s):
-    """--channel 的解析: 纯数字当成通道索引, 其余当成通道名 (zsr/height/...)."""
-    if s is None:
-        return None
-    t = str(s).strip()
-    return int(t) if t.lstrip("-").isdigit() else t
+from . import __version__
+from .common.inputs import parse_channel as _channel_arg, positive_float
 
 
 def cmd_growth_curve(args):
@@ -41,10 +36,6 @@ def cmd_sem_texture(args):
                      figures=not args.no_figures, exclude=args.exclude,
                      band_nm=args.band_nm)
     print(f"✅ 织构一致性分析完成: {result['n_images']} 张图像, {len(result['stats'])} 组")
-    for s in result["stats"]:
-        print(f"   {s['group']}: Λ {s['period_mean_nm']:.1f} ± {s['period_sd_nm']:.1f} nm "
-              f"(CV {s['period_cv_pct']:.2f} %), θ SD {s['theta_sd_deg']:.1f}°, "
-              f"合格区 {s['ordered_mean_pct']:.0f} % → {s['verdict']}")
     print(f"   报告: {result['markdown']}")
     if args.annotate_dir:
         from .semtexture import annotate_folder
@@ -71,7 +62,7 @@ def cmd_xdlvo(args):
     if prof["barrier"] is not None:
         print(f"   能量势垒: {prof['barrier']:.2f} kT @ {prof['barrier_position']:.2f} nm")
     else:
-        print("   能量势垒: 无 (全程吸引)")
+        print("   能量势垒: 网格内未超过 0.5 kT")
     print(f"   能量曲线: {result['figure']}")
     return 0
 
@@ -86,6 +77,8 @@ def cmd_livedead(args):
         aov = result["anova"]
         print(f"   双因素 ANOVA: Group p={aov['factor1_p']}, Time p={aov['factor2_p']}, "
               f"交互 p={aov['interaction_p']}")
+    elif result.get("anova_error"):
+        print(f"   ANOVA 未估计: {result['anova_error']}")
     return 0
 
 
@@ -162,12 +155,18 @@ def cmd_livedead_cellcounter(args):
         dead = f"{row['dead_mean']:.1f} ± {row['dead_sd']:.1f}"
         via = row["viability_pct"]
         via_s = f"{via:.1f} %" if via == via else "n/a"
-        print(f"   {row['area_label']} @ {row['time']}: live {live}, dead {dead}, "
-              f"viability {via_s} (n={int(row['n'])})")
+        print(f"   {row['species']} {row['area_label']} @ {row['time']}: live {live}, dead {dead}, "
+              f"viability {via_s} (fields={int(row['n'])}, repeats={int(row['n_repeats'])})")
     print(f"   原始计数: {result['raw_csv']}")
     print(f"   汇总表: {result['summary_csv']}")
-    print(f"   ANOVA: {result['anova_csv']}")
-    print(f"   柱状图: {result['figure']}")
+    if result.get("anova_error"):
+        print(f"   ANOVA 未估计: {result['anova_error']}")
+    else:
+        print(f"   ANOVA: {result['anova_csv']}")
+    if result["figure"]:
+        print(f"   柱状图: {result['figure']}")
+    else:
+        print("   无完整配对，未绘图。")
     return 0
 
 
@@ -232,6 +231,7 @@ def build_parser():
         prog="labtoolbox",
         description="实验室工具箱 - Ruinong Pan's biomedical lab analysis tools",
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", help="子命令")
 
     p = sub.add_parser("growth-curve", help=COMMANDS["growth-curve"][1])
@@ -240,17 +240,17 @@ def build_parser():
 
     p = sub.add_parser("lipss-dloa", help=COMMANDS["lipss-dloa"][1])
     p.add_argument("--folder", required=True, help="SEM 图像文件夹")
-    p.add_argument("--pixel-per-um", type=float, default=32.0, help="每微米像素数 (默认 32)")
+    p.add_argument("--pixel-per-um", type=positive_float, default=32.0, help="每微米像素数 (默认 32)")
     p.add_argument("--output", default="output", help="输出目录")
 
     p = sub.add_parser("sem-texture", help=COMMANDS["sem-texture"][1])
     p.add_argument("--folder", required=True, help="SEM 图像根目录 (子文件夹 = 分组, 如 LIPSS_regions)")
-    p.add_argument("--pixel-nm", type=float, default=None, dest="pixel_nm",
+    p.add_argument("--pixel-nm", type=positive_float, default=None, dest="pixel_nm",
                    help="像素尺寸 nm (默认读 JSM *.txt sidecar, 没有则 31.25 = 3k 图)")
     p.add_argument("--band-nm", type=float, nargs=2, default=None, dest="band_nm",
                    metavar=("LO", "HI"),
                    help="允许的条纹周期带 nm (默认 240 800 = 515nm LIPSS 族; 650nm 织构用 380 1200)")
-    p.add_argument("--tile-um", type=float, default=2.0, dest="tile_um",
+    p.add_argument("--tile-um", type=positive_float, default=2.0, dest="tile_um",
                    help="判定窗边长 (µm, 默认 2 µm = 3k 图上 64 px)")
     p.add_argument("--tile", type=int, default=None,
                    help="判定窗边长 (px, 给定则覆盖 --tile-um)")
@@ -263,11 +263,11 @@ def build_parser():
 
     p = sub.add_parser("xdlvo", help=COMMANDS["xdlvo"][1])
     p.add_argument("--angles", required=True,
-                   help='JSON: {"theta_diiodo":48.2,"theta_water":72.3,"theta_form":61.5}')
-    p.add_argument("--radius", type=float, default=500.0, help="细菌半径 (nm)")
+                   help='JSON: {"theta_diiodo":48.2,"theta_water":72.3,"theta_form":60.0}')
+    p.add_argument("--radius", type=positive_float, default=500.0, help="细菌半径 (nm)")
     p.add_argument("--ionic", type=float, default=0.01, help="离子强度 (M)")
-    p.add_argument("--zeta-m", type=float, default=None, help="材料 zeta 电位 (V)")
-    p.add_argument("--zeta-f", type=float, default=None, help="细菌 zeta 电位 (V)")
+    p.add_argument("--zeta-m", type=float, default=None, help="材料 zeta 电位 (mV)")
+    p.add_argument("--zeta-f", type=float, default=None, help="细菌 zeta 电位 (mV)")
     p.add_argument("--output", default="output", help="输出目录")
 
     p = sub.add_parser("livedead", help=COMMANDS["livedead"][1])
@@ -313,12 +313,13 @@ def build_parser():
                    help="QC 圈图输出目录 (仅 imagej 引擎: 每张图存 <stem>_qc.png)")
 
     p = sub.add_parser("surfmetrics", help=COMMANDS["surfmetrics"][1])
-    p.add_argument("--file", default=None, help="高度图文件 (.ibw/.tif/.txt/.xyz/.csv)")
-    p.add_argument("--folder", default=None, help="批量: 文件夹内所有 .ibw (如 AFM 原始数据目录)")
+    inputs = p.add_mutually_exclusive_group(required=True)
+    inputs.add_argument("--file", default=None, help="高度图文件 (.ibw/.tif/.txt/.xyz/.csv)")
+    inputs.add_argument("--folder", default=None, help="批量: 文件夹内所有 .ibw (如 AFM 原始数据目录)")
     p.add_argument("--channel", type=_channel_arg, default=None,
                    help=".ibw 通道: 索引 或名字 (默认自动选 zsr = ZSensor Retrace; 要用旧口径给 height)")
-    p.add_argument("--px", type=float, default=None, help="像素尺寸 X (nm; .ibw 自动读取, 其他格式建议给)")
-    p.add_argument("--py", type=float, default=None, help="像素尺寸 Y (nm, 默认=px)")
+    p.add_argument("--px", type=positive_float, default=None, help="像素尺寸 X (nm; .ibw 自动读取, 其他格式建议给)")
+    p.add_argument("--py", type=positive_float, default=None, help="像素尺寸 Y (nm, 默认=px)")
     p.add_argument("--output", default="output", help="输出目录")
     p.add_argument("--z-mode", default="real", dest="z_mode",
                    help="3D 图 z 轴模式: real (默认, z 与 XY 同比例, 不做纵向夸张) / "

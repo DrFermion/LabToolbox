@@ -7,16 +7,16 @@ raw ImageJ count tables (for the Welch tests), so the report cannot disagree wit
 figures.
 
 Usage
-  python build_650_summary_report.py --figdir E:/LabToolbox/output/650_repeat3_20261029/figs \
+  python build_650_summary_report.py --figdir <figs> \
       --rep "repeat 1=<imagej_counts>" --rep "repeat 2=<imagej_counts_repeat2>" \
       --rep "repeat 3=<imagej_counts_repeat3>" \
-      --out "F:/.../650nm_LIVE-DEAD_repeats1-3_summary_report_20261029.pdf"
+      --out "reports/summary_report.pdf"
 """
 from __future__ import annotations
 
 import argparse
+from datetime import date
 import os
-import shutil
 
 import numpy as np
 import pandas as pd
@@ -25,7 +25,15 @@ from docx.shared import Pt, Cm, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from scipy import stats
 
-SCRATCH = 'C:/Users/PC/AppData/Local/hermes/cache/scratch'
+if __package__:
+    from .repeat_reporting import (check_exclusions, evidence_label, exclusion_path, paired_fields,
+                                   repeat_dirs, repeat_summary, save_report, sensitivity_summary,
+                                   validate_keys, validate_sources, validate_table)
+else:
+    from repeat_reporting import (check_exclusions, evidence_label, exclusion_path, paired_fields,
+                                  repeat_dirs, repeat_summary, save_report, sensitivity_summary,
+                                  validate_keys, validate_sources, validate_table)
+
 TIMES = ['3h', '5h', '7h', '24h']
 AREAS = ['c', '1', '2']
 AREA_LABEL = {'c': 'Control', '1': 'LIPSS', '2': 'Nanopillar'}
@@ -49,9 +57,10 @@ def add_note(doc, text):
 def add_figure(doc, path, width_cm, caption):
     if os.path.isfile(path):
         doc.add_picture(path, width=Cm(width_cm))
+        doc.paragraphs[-1].paragraph_format.keep_with_next = True
         doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
     else:
-        doc.add_paragraph('[missing figure: %s]' % os.path.basename(path))
+        raise FileNotFoundError(path)
     add_note(doc, caption)
 
 
@@ -83,25 +92,12 @@ def fmt_p(p):
     return '%.3f' % p
 
 
-def sign(x):
-    if not np.isfinite(x) or abs(x) <= 5:
-        return '0'
-    return '+' if x > 0 else '-'
-
-
 # ------------------------------------------------------------------ data helpers
 def load_counts(dirpath, sp):
     p = os.path.join(dirpath, SP_DIR[sp], 'livedead_raw_counts.csv')
     if not os.path.isfile(p):
         return None
-    df = pd.read_csv(p, encoding='utf-8-sig')
-    df = df[df.area != '3']
-    df['live'] = pd.to_numeric(df['live'], errors='coerce')
-    df['total'] = pd.to_numeric(df['live'], errors='coerce').fillna(0) + \
-        pd.to_numeric(df['dead'], errors='coerce').fillna(0)
-    df['area'] = df['area'].astype(str)
-    df['time'] = df['time'].astype(str)
-    return df
+    return paired_fields(p)
 
 
 def welch(raw, t, area, col='total'):
@@ -119,30 +115,38 @@ def main():
     ap.add_argument('--figdir', required=True)
     ap.add_argument('--rep', action='append', default=[], help='"label=count dir"')
     ap.add_argument('--out', default='')
-    ap.add_argument('--date', default='20261029')
+    ap.add_argument('--date', default=date.today().strftime('%Y%m%d'))
     ap.add_argument('--minpx', type=int, default=3,
                     help='minimum particle size used in the counting run')
 
     ap.add_argument('--exclusions', default='',
                     help='exclusion registry CSV (default <figdir>/650nm_exclusions_<date>.csv)')
+    ap.add_argument('--no-pdf', action='store_true', help='Write DOCX without launching Word')
     a = ap.parse_args()
+    if not 0 < a.minpx <= 500:
+        ap.error('minpx must be between 1 and 500')
     fig = a.figdir
-    reps = [x.split('=', 1) for x in a.rep]
-    labels = [ln.strip() for ln, _ in reps]
-    dirs = {ln.strip(): d.strip() for ln, d in reps}
+    dirs = repeat_dirs(a.rep)
+    labels = list(dirs)
+    validate_sources(dirs.values(), a.minpx, a.exclusions)
+    if os.path.isfile(os.path.join(fig, '650nm_control_inference.csv')):
+        raise ValueError('Use measured controls, not an inferred-control export')
 
     R = {lb: pd.read_csv(os.path.join(fig, '650nm_livedead_%s_summary.csv'
                                       % lb.replace(' ', '')), encoding='utf-8-sig')
          for lb in labels}
-    CB = pd.read_csv(os.path.join(fig, '650nm_livedead_combined_summary.csv'), encoding='utf-8-sig')
+    for density in R.values():
+        validate_keys(density)
+        density['area'] = density['area'].astype(str)
     AA = pd.read_csv(os.path.join(fig, '650nm_livedead_perrepeat_aa.csv'), encoding='utf-8-sig')
     AA['area'] = AA['area'].astype(str)
-    est_path = os.path.join(fig, '650nm_control_inference.csv')
-    EST = None                                    # no estimated controls any more: excluded
-    excl_path = a.exclusions or os.path.join(fig, '650nm_exclusions_%s.csv' % a.date)
+    validate_table(AA, labels)
+    excl_path = exclusion_path(fig, a.exclusions, a.date)
     EX = (pd.read_csv(excl_path, encoding='utf-8-sig') if os.path.isfile(excl_path)
           else pd.DataFrame(columns=['level', 'repeat', 'species', 'time', 'area', 'issue',
                                      'detail', 'evidence']))
+    EX = EX[EX['repeat'].isin(labels)].copy()
+    check_exclusions(AA, EX, labels)
     raws = {lb: {sp: load_counts(d, sp) for sp in ('E. coli', 'S. aureus')}
             for lb, d in dirs.items()}
 
@@ -160,21 +164,19 @@ def main():
             grp.append(dict(n_grp=3, n_aa=2))
 
     # how many fields the objective field-level screen flagged (retained, not removed)
-    n_field_flags = 0
-    for cand in (fig, os.path.dirname(os.path.abspath(fig))):
-        for fn in sorted(os.listdir(cand)) if os.path.isdir(cand) else []:
-            if fn.startswith('650nm_exclusion_screen_') and fn.endswith('.csv'):
-                try:
-                    sc = pd.read_csv(os.path.join(cand, fn), encoding='utf-8-sig')
-                    n_field_flags = int((sc.get('rule') == 'field').sum())
-                except Exception:
-                    pass
+    # A neighbouring screen from a different version is not evidence for this run.
+    n_field_flags = 'not recorded'
+    screen = os.path.join(os.path.dirname(excl_path), os.path.basename(excl_path).replace(
+        '650nm_exclusions_', '650nm_exclusion_screen_'))
+    if screen != excl_path and os.path.isfile(screen):
+        sc = pd.read_csv(screen, encoding='utf-8-sig')
+        n_field_flags = int(((sc['rule'] == 'field') & sc['repeat'].isin(labels)).sum())
 
     def is_excluded(lb, sp, t, ar):
         """True when the exclusion registry removes this (repeat, species, time, area)."""
         if not len(EX):
             return False
-        ex_area = (EX['area'].fillna('').astype(str)
+        ex_area = (EX['area'].astype('string').fillna('')
                    .str.replace(r'\.0$', '', regex=True).str.strip())
         m = ((EX['repeat'].astype(str).str.strip() == lb) &
              (EX['species'].astype(str).str.strip() == sp) &
@@ -195,14 +197,6 @@ def main():
         v = g[col].iloc[0]
         return float(v) if np.isfinite(v) else np.nan
 
-    def comb_aa(sp, t, ar, live=False):
-        g = AA[(AA.species == sp) & (AA.time == t) & (AA.area == ar)]
-        if not len(g):
-            return np.nan, np.nan
-        v = float(g['aa_live' if live else 'aa'].iloc[0])
-        sd = float(g['aa_live_sd' if live else 'aa_sd'].iloc[0])
-        return v, sd
-
     doc = Document()
     doc.styles['Normal'].font.name = 'Calibri'
     doc.styles['Normal'].font.size = Pt(10.5)
@@ -219,91 +213,42 @@ def main():
         for ar, nm in (('1', 'LIPSS'), ('2', 'Nanopillar')):
             for t in TIMES:
                 vals = [aav(sp, t, ar, lb) for lb in labels]
-                sg = {sign(v) for v in vals if np.isfinite(v)}
-                sg = {x for x in sg if x != '0'}
-                mv, sdv = comb_aa(sp, t, ar)
-                ps = [np.nan if is_excluded(lb, sp, t, ar)
-                      else welch(raws[lb].get(sp), t, ar) for lb in labels]
-                nsig = sum(1 for p in ps if np.isfinite(p) and p < 0.05)
-                n_ok = int(sum(1 for v in vals if np.isfinite(v)))
-                rows_consist.append(dict(species=sp, area=nm, time=t, vals=vals,
-                                         mean=mv, sd=sdv, signs=sg, n_sig=nsig, n=n_ok,
-                                         consistent=(bool(len(sg) <= 1) and n_ok >= 2)))
+                n, mv, sdv, direction = repeat_summary(vals)
+                rows_consist.append(dict(species=sp, area=nm, time=t, mean=mv, sd=sdv,
+                                         direction=direction, n=n))
     cons = pd.DataFrame(rows_consist)
 
     # largest repeat-to-repeat spread of one and the same condition (total density)
-    batch_ratio = 1.0
+    batch_ratio = None
     for sp in ('E. coli', 'S. aureus'):
         for t in TIMES:
             for ar in AREAS:
                 v = [rv(lb, sp, t, ar, 'total_cm2') for lb in labels]
                 v = [x for x in v if np.isfinite(x) and x > 0]
                 if len(v) > 1:
-                    batch_ratio = max(batch_ratio, max(v) / min(v))
+                    batch_ratio = max(batch_ratio or 1, max(v) / min(v))
 
     def cond_line(sp, nm):
         d = cons[(cons.species == sp) & (cons.area == nm)]
-        ok = d[d.consistent]
-        single = d[(~d.consistent) & (d.n < 2)]
-        bad = d[(~d.consistent) & (d.n >= 2)]
-        bits = []
-        if len(ok):
-            bits.append('consistent in direction at %s'
-                        % ', '.join('%s (mean %+.0f %%, SD %.0f)' % (r.time, r['mean'], r['sd'])
-                                    for _, r in ok.iterrows()))
-        if len(bad):
-            bits.append('sign flips between repeats at %s'
-                        % ', '.join('%s (%s)' % (r.time, ', '.join(
-                            ('%+.0f' % v) if np.isfinite(v) else '-' for v in r.vals))
-                                    for _, r in bad.iterrows()))
-        if len(single):
-            bits.append('only one valid repeat left at %s (%s) - no consistency test possible'
-                        % (', '.join(r.time for _, r in single.iterrows()),
-                           ', '.join('%+.0f %%' % r['mean'] for _, r in single.iterrows())))
-        return '%s / %s: %s' % (sp, nm, '; '.join(bits) if bits else 'nothing to compare')
+        return '%s / %s: %s.' % (sp, nm, '; '.join(
+            '%s: %s (n = %d)' % (r.time, r.direction, r.n) for r in d.itertuples()))
 
-    n_sa_ok = len(cons[(cons.species == 'S. aureus') & (cons.area == 'Nanopillar')
-                       & cons.consistent])
-    sa_mean = cons[(cons.species == 'S. aureus') & (cons.area == 'Nanopillar')]['mean']
-    ec_bad = len(cons[(cons.species == 'E. coli') & ~cons.consistent])
-    n_tot = int(len(cons))
+    agreed = cons[cons.direction == 'consistent']
     add_bullets(doc, [
-        '%d independent repeats of the same 650 nm coupon type were counted with a single '
-        'ImageJ pipeline (%d images per repeat, %d groups of 5 fields each).'
-        % (len(labels), 240, 24),
-        'Conditions whose anti-adhesion keeps the same sign in every repeat that survives the '
-        'exclusions (n >= 2): %s. Everything else changes sign between repeats and is not '
-        'quotable as an effect.'
-        % (', '.join('%s %s at %s (%+.0f %%)' % (r.species, r.area, r.time, r['mean'])
-                     for _, r in cons[cons.consistent].iterrows()) or 'none'),
-        'The S. aureus nanopillar area - the only consistent signal when repeats 1-3 were '
-        'summarised - is %s once repeat 4 is added (%s). Its mean anti-adhesion is %+.0f to '
-        '%+.0f %% (sd across repeats %.0f-%.0f pp), and at the timepoints where the sign holds '
-        'the next repeat reverses it, so with four repeats it no longer qualifies as a '
-        'reproducible effect. It stays a small, direction-plausible trend.'
-        % ('no longer consistent' if n_sa_ok < 4 else 'still consistent in %d of 4' % n_sa_ok,
-           ', '.join('%s: %s' % (r.time, ', '.join(
-               ('%+.0f' % v) if np.isfinite(v) else '-' for v in r.vals))
-               for _, r in cons[(cons.species == 'S. aureus') & (cons.area == 'Nanopillar')].iterrows()),
-           float(np.nanmin(sa_mean)), float(np.nanmax(sa_mean)),
-           float(np.nanmin(cons[(cons.species == 'S. aureus') & (cons.area == 'Nanopillar')]['sd'])),
-           float(np.nanmax(cons[(cons.species == 'S. aureus') & (cons.area == 'Nanopillar')]['sd']))),
-        'E. coli shows no reproducible effect across the full set: %d of its 8 '
-        'condition-timepoints flip sign between repeats, and the ones that do agree rest on two '
-        'repeats only after the outlier screen. Its fields carry tens to a few hundred cells, so '
-        'a single repeat can read anywhere from -140 %% to +60 %%.' % ec_bad,
-        '%d data points are excluded from every statistic in this report (%d condition groups, '
-        '%d anti-adhesion values): reported experimental problems (ethanol contamination, a '
-        'dropped control, a contaminated control, a failed staining) and one acquisition anomaly '
-        'are removed outright, and an objective screen removes repeat-level anti-adhesion '
-        'outliers; they are listed in section 2.1 and marked in the figures instead of being '
-        'estimated or borrowed.'
-        % (len(EX), int(sum(q['n_grp'] for q in grp)), int(sum(q['n_aa'] for q in grp))),
-        'Repeat-to-repeat scatter of the anti-adhesion value is of the same size as the effects '
-        '(mean SD %.0f pp), and the absolute density of the same condition differs up to %.1fx '
-        'between repeats - so individual repeat numbers must not be quoted as an effect size; '
-        'only direction-consistent, pooled numbers are usable.'
-        % (float(np.nanmean(cons['sd'])), batch_ratio),
+        'Anti-adhesion (AA) compares each treated area with its own control. A positive '
+        'value indicates fewer counted objects. The summary below uses total counts.',
+        'Direction is consistent in %d of %d conditions: %s. At least two measured '
+        'repeats are required and all included values exceed +5 %% or all '
+        'are below -5 %%. The check uses unrounded values.'
+        % (len(agreed), len(cons), '; '.join('%s %s at %s (%+.1f %%, SD %.1f pp, n = %d)'
+                                             % (r.species, r.area, r.time, r['mean'], r.sd, r.n)
+                                             for _, r in agreed.iterrows()) or 'none'),
+        'Opposite signs outside the neutral interval: %d. Neutral observations without '
+        'opposing values outside that interval: %d. Fewer than two measurements: %d.'
+        % ((cons.direction == 'opposite').sum(), (cons.direction == 'neutral present').sum(),
+           (cons.n < 2).sum()),
+        'The registry lists %d exclusions. Direction describes only the retained observations; '
+        'it does not test an effect or establish independence of the repeats.' % len(EX),
     ])
 
     # ---------------------------------------------------------------- 2. methods
@@ -315,30 +260,23 @@ def main():
         'Four coupons rotate through the four exposure times, one place per repeat '
         '(repeat 1: 1,2,3,4; repeat 2: 2,3,4,1; repeat 3: 3,4,1,2; repeat 4: 4,1,2,3), so a coupon '
         'is imaged at a different timepoint in each repeat. With four repeats the coupon x '
-        'timepoint assignment is a complete 4x4 Latin square.',
-        'Organisms: E. coli, S. aureus. Times: 3, 5, 7, 24 h. Five fields per area and timepoint, '
-        'each field imaged in a green (live) and a red (dead) channel. One repeat = 8 folders x '
-        '30 images = 240 images; all %d repeats = %d images.' % (len(labels), 240 * len(labels)),
-        'Counting: ImageJ 1.54 headless, adaptive threshold (background mode + 40), Analyze '
-        'Particles size %d-500 px, 40x field area 46 946.10 um2. Density = count / 46 946.10 '
-        'um2 x 1e8 cells/cm2.' % a.minpx,
-        'Viability = pooled live / (live + dead) over the 5 fields of a condition. '
-        'Anti-adhesion = (N_control - N_surface) / N_control x 100, computed for total cells '
+        'timepoint plan forms a 4x4 Latin square. Not all planned contrasts are observed.',
+        'E. coli and S. aureus were recorded at 3, 5, 7 and 24 h. The plan was five '
+        'paired fields per area. Missing channels are not counted as zeros.',
+        'ImageJ object-size interval: %d-500 px. Densities use the recorded 40x field '
+        'area of 46 946.10 µm². The pixel calibration is provisional.' % a.minpx,
+        'Viability = pooled live / (live + dead) over the available fields of a condition. '
+        'Anti-adhesion = (control count - treated count) / control count x 100, computed for total cells '
         '(live + dead) and for live cells separately.',
-        'Per repeat the anti-adhesion carries a delta-method SD propagated from the field means; '
-        'the combined value is the mean of the per-repeat anti-adhesion values with the SD across '
-        'repeats (n = %d) as the error bar. Each repeat uses its OWN control: the batches differ '
-        'up to a factor of two in absolute density, so pooling the controls would compare '
-        'non-comparable coupons.' % len(labels),
-        'Significance: Welch t-test control vs treated on the 5 fields per condition and repeat '
-        '(uncorrected). With %d repeats there is no repeat-level test - the p-values describe '
-        'within-repeat field variability only.' % len(labels),
+        'Each retained repeat contributes one AA value with equal weight. Across-repeat '
+        'SD is given for n >= 2; pp denotes percentage points. The per-repeat Welch '
+        'p-values are unadjusted field comparisons, not tests of a repeat-level effect.',
         'Nothing is borrowed or estimated across repeats: a data point is either measured with '
-        'its own control or it is excluded from every statistic. The excluded points are listed '
+        'its own control or it is absent from the primary analysis. The excluded points are listed '
         'in section 2.1 and marked with a grey dashed "EXCLUDED" box in the figures.',
     ])
 
-    doc.add_heading('2.1 Excluded data points (removed from every statistic)', level=1)
+    doc.add_heading('2.1 Observations excluded from the primary analysis', level=1)
     if len(EX):
         exrows, reasons = [], []
         n_grp, n_aa = 0, 0
@@ -358,7 +296,10 @@ def main():
                            'whole timepoint' if not area else AREA_LABEL.get(area, area),
                            r['issue']])
             reasons.append('%s, %s, %s: %s (%s)'
-                           % (r['repeat'], r['time'], r['species'], r['detail'], r['evidence']))
+                           % (r['repeat'], r['time'], r['species'], r['detail'], evidence_label(r['evidence'])))
+        add_note(doc, 'Table 2.1 - every point removed from this analysis. "Whole timepoint" = '
+                      'the control and both treated areas removed together, so no anti-adhesion '
+                      'can be formed. Reasons and evidence follow.')
         tb = doc.add_table(rows=1, cols=5)
         tb.style = 'Light Grid Accent 1'
         for i, h in enumerate(['Run', 'Incubation point', 'Organism', 'Area', 'Issue']):
@@ -374,25 +315,14 @@ def main():
                 run = cells[i].paragraphs[0].add_run(str(v))
                 run.font.size = Pt(8)
         doc.add_paragraph()
-        add_note(doc, 'Table 2.1 - every point removed from this analysis. "Whole timepoint" = '
-                      'the control and both treated areas removed together, so no anti-adhesion '
-                      'can be formed. Reasons and evidence follow.')
         add_bullets(doc, reasons)
         add_bullets(doc, [
-            'Exclusion rules used, in this order: (1) reported experimental problems (ethanol '
-            'contamination, dropped control, contaminated coupon, failed staining) and one '
-            'image-level acquisition anomaly remove the point outright; (2) an objective screen '
-            'then looks for repeat-level anti-adhesion outliers, and flags a repeat only when '
-            'the OTHER repeats agree within 25 percentage points and the flagged one lies more '
-            'than 100 pp from their mean - where the remaining repeats disagree nothing is '
-            'removed, the condition is reported as not reproducible instead; (3) a field-level '
-            'screen (>3x the median of the other four fields) flagged %d fields, all retained: '
-            'the objects in them are normal-sized single cells with no clumps, i.e. genuinely '
-            'denser or sparser fields, and dropping them would bias the mean.'
+            'Documented acquisition or control problems are distinguished from exclusions '
+            'based on observed AA. Fields retained for inspection by the field screen: %s.'
             % n_field_flags,
-            'Scale of the cut: %d of the %d condition groups (2 organisms x 4 timepoints x 3 '
-            'areas x %d runs) are removed, i.e. %d of the %d anti-adhesion values no longer '
-            'exist. Every remaining number is a measurement with its own control.'
+            'Exclusions: %d of the %d condition groups (2 organisms x 4 timepoints x 3 '
+            'areas x %d runs) are excluded; %d of the %d total-count contrasts are omitted '
+            'from the primary analysis.'
             % (int(sum(q['n_grp'] for q in grp)), 2 * 4 * 3 * len(labels), len(labels),
                int(sum(q['n_aa'] for q in grp)), 2 * 4 * 2 * len(labels)),
         ])
@@ -418,12 +348,10 @@ def main():
                    'square / triangle = the individual repeat values; error bars = SD across '
                    'repeats; grey x markers are the per-repeat values removed by the registry '
                    '(shown, never pooled). The pooled values use only the points that survive '
-                   'Table 2.1, so '
-                   'some timepoints rest on two repeats and S. aureus 7 h on one (marked n = 1 in '
-                   'Table 4.5); the repeat figures show where the removed points sit.'
+                   'Table 2.1. The number of contributing repeats is given for each endpoint.'
                    % (k, ', '.join(labels)))
         else:
-            cap = ('Figure %d. %s. Left: live (green) + dead (red) density from the 5 fields; '
+            cap = ('Figure %d. %s. Left: live (green) + dead (red) density from the available fields; '
                    '%% over the stack = pooled viability. Right: anti-adhesion for total cells '
                    '(solid) and live cells (pale); error bars = delta-method SD of the field '
                    'means. A grey hatched bar tagged EXCLUDED is a point removed from the '
@@ -463,7 +391,7 @@ def main():
             rows.append(row)
         grid_table(doc, hdr, rows,
                    caption='Table 4.%d - %s: total cells (live + dead, x1e5 cells/cm2) per repeat '
-                   'and area.' % (1 if sp == 'E. coli' else 2, sp))
+                   'and area.' % (1 if sp == 'E. coli' else 3, sp))
 
         rows = []
         for t in TIMES:
@@ -475,7 +403,7 @@ def main():
             rows.append(row)
         grid_table(doc, hdr, rows,
                    caption='Table 4.%d - %s: pooled viability (live / (live + dead)) per repeat '
-                   'and area.' % (3 if sp == 'E. coli' else 4, sp))
+                   'and area.' % (2 if sp == 'E. coli' else 4, sp))
 
     for live, tag, num in ((False, 'total cells', 5), (True, 'live cells', 6)):
         rows = []
@@ -483,15 +411,7 @@ def main():
             for ar, nm in (('1', 'LIPSS'), ('2', 'Nanopillar')):
                 for t in TIMES:
                     vals = [aav(sp, t, ar, lb, live=live) for lb in labels]
-                    mv, sdv = comb_aa(sp, t, ar, live=live)
-                    sg = {sign(v) for v in vals if np.isfinite(v)} - {'0'}
-                    n_ok = int(sum(1 for v in vals if np.isfinite(v)))
-                    if n_ok < 2:
-                        check = 'single repeat only'
-                    elif len(sg) <= 1:
-                        check = 'consistent'
-                    else:
-                        check = 'not consistent (%d signs)' % len(sg)
+                    n_ok, mv, sdv, check = repeat_summary(vals)
                     rows.append([sp, t.replace('h', ' h'), nm]
                                 + ['-' if not np.isfinite(v) else '%+.0f%%' % v for v in vals]
                                 + ['-' if not np.isfinite(mv) else '%+.0f%%' % mv,
@@ -501,7 +421,7 @@ def main():
                    rows, caption='Table 4.%d - anti-adhesion on %s, per repeat and pooled. '
                    '"-" = that point is excluded (see Table 2.1). n = number of repeats that '
                    'contribute. Positive = fewer cells than the control of the same repeat; the '
-                   'sign check treats |AA| > 5 %% as a sign.' % (num, tag), fontsize=7.5)
+                   'sign check requires n >= 2 and all values above +5 %% or all below -5 %%.' % (num, tag), fontsize=7.5)
 
     rows = []
     for sp in ('E. coli', 'S. aureus'):
@@ -510,7 +430,7 @@ def main():
                 ps = [np.nan if is_excluded(lb, sp, t, ar)
                       else welch(raws[lb].get(sp), t, ar) for lb in labels]
                 vals = [aav(sp, t, ar, lb) for lb in labels]
-                mv, sdv = comb_aa(sp, t, ar)
+                mv = repeat_summary(vals).mean
                 rows.append([sp, t.replace('h', ' h'), nm]
                             + [fmt_p(p) for p in ps]
                             + ['%d/%d' % (sum(1 for p in ps if np.isfinite(p) and p < 0.05),
@@ -519,163 +439,57 @@ def main():
     grid_table(doc, ['Organism', 'Time', 'Area'] + ['p %s' % lb for lb in labels]
                + ['p<0.05', 'AA mean'],
                rows, caption='Table 4.7 - Welch t-test on total cells, control vs treated, per '
-               'repeat (uncorrected, n = 5 fields); last columns = how many repeats reached '
+               'repeat (uncorrected, within-repeat fields); last columns = how many repeats reached '
                'p < 0.05 (out of the repeats with a valid comparison) and the pooled '
                'anti-adhesion. A direction-consistent condition can still '
                'be non-significant within an individual repeat, because the field-to-field SD is '
                'large relative to the effect.', fontsize=7.5)
 
     # ---------------------------------------------------------------- 5. consistency
-    doc.add_heading('5. Repeat consistency - what can and cannot be quoted', level=1)
+    doc.add_heading('5. Repeat consistency and coupon effects', level=1)
     add_bullets(doc, [cond_line(sp, nm) for sp in ('E. coli', 'S. aureus')
                       for nm in ('LIPSS', 'Nanopillar')])
 
-    sa = cons[(cons.species == 'S. aureus') & (cons.area == 'Nanopillar')]
-    ec = cons[cons.species == 'E. coli']
+    count, strict, beyond = sensitivity_summary(AA, labels, EX, raws)
+    if count:
+        doc.add_paragraph(
+            'Sensitivity to the response screen. Restoring %d flagged contrasts while keeping '
+            'the documented exclusions gives the following counts (n >= 2): one strict sign, %d; '
+            'all values beyond the same 5 %% threshold, %d. The main tables and plots use '
+            'the original exclusions.' % (count, strict, beyond))
 
     # coupon Latin-square result (written by coupon_rotation_650_latin.py next to the figs)
     COUPON_DIR = os.path.join(os.path.dirname(os.path.abspath(fig)), 'coupon_latin')
     cpath = os.path.join(COUPON_DIR, 'coupon_latin_tests.csv')
-    if os.path.isfile(cpath):
+    if os.path.isfile(cpath) and labels == [f'repeat {i}' for i in range(1, 5)]:
         ct = pd.read_csv(cpath, encoding='utf-8-sig')
-        COUPON_TXT = ', '.join('%s %s F = %.2f, p = %.2f'
+        COUPON_TXT = ', '.join('%s %s F = %.2f, p = %.3f'
                                % (r['species'], r['area'], r['F'], r['p'])
                                for _, r in ct.iterrows())
     else:
-        COUPON_TXT = ('no coupon model has been run yet (see scripts/'
-                      'coupon_rotation_650_latin.py)')
-    add_bullets(doc, [
-        'Same sign in every repeat that has a valid control (n >= 2): %s. Only the S. aureus '
-        'points and the E. coli LIPSS at 7 h / 24 h rest on data whose fields are dense enough to '
-        'trust in magnitude; the E. coli LIPSS 5 h value is same-signed but its fields carry tens '
-        'to a few hundred cells, so quote the direction, not the number. State the n behind each '
-        '(Table 4.5) - at several timepoints that is two or three repeats, not four.'
-        % (', '.join('%s on %s at %s (%+.0f %%, n = %d)'
-                     % (r.species, r.area, r.time, r['mean'], r.n)
-                     for _, r in cons[cons.consistent].iterrows()) or 'nothing'),
-        'No longer quotable as a reproducible effect: the S. aureus nanopillar series '
-        '(%s). Repeats 1-3 pointed the same way at their timepoints; repeat 4 reverses it at '
-        '3 h, 5 h and 24 h. With four repeats the honest statement is a small trend in the '
-        'expected direction that did not reproduce in the fourth run, not an anti-adhesion '
-        'effect.'
-        % ', '.join('%s: %s' % (r.time, ', '.join(
-            ('%+.0f' % v) if np.isfinite(v) else '-' for v in r.vals)) for _, r in sa.iterrows()),
-        'Not quotable as an effect: any E. coli number (%d of 8 condition-timepoints change sign '
-        'between repeats) and the S. aureus LIPSS series except at 24 h. Report these repeat by '
-        'repeat, or as "no reproducible difference".' % len(ec[~ec.consistent]),
-        'Do not average across repeats without also giving the per-repeat spread: the SD across '
-        'repeats is %.0f pp on average and up to %.0f pp, i.e. of the same size as the effect '
-        'itself.' % (float(np.nanmean(cons['sd'])), float(np.nanmax(cons['sd']))),
-        'Coupon identity: with four repeats the coupon x timepoint assignment is a complete 4x4 '
-        'Latin square (rows = repeats, columns = timepoints, letters = coupons), so a coupon '
-        'effect on anti-adhesion is estimable. Latin-square models (AA ~ repeat + time + coupon, '
-        'one value per repeat x timepoint, registry exclusions applied) give %s. Coupon identity '
-        'explains 10-20 %% of the variance in every panel but never reaches significance, and the '
-        'residual degrees of freedom are only 2-5, so the honest reading is still \"no evidence '
-        'that a coupon carries its own anti-adhesion character\", not \"proven absent\". '
-        'Per-coupon means and the full model output: %s.'
-        % (COUPON_TXT, COUPON_DIR),
-    ])
-
-    thin = ['%s %s %s (n = %d)' % (r.species, r.time, r.area, r.n)
-            for _, r in cons[cons.n < len(labels)].iterrows()] if len(cons) else []
-    n_one = cons[cons.n < 2]['n'].count() if len(cons) else 0
-    add_bullets(doc, [
-        'What the exclusions cost: %d condition-timepoints rest on fewer than %d repeats'
-        '%s%s. Direction-consistent conclusions therefore rely on the repeats that are left, '
-        'and where only one repeat is left no consistency statement is made at all. Points that '
-        'start agreeing only after an outlier was removed agree because of the exclusion rule, '
-        'not because of an effect.'
-        % (len(thin), len(labels),
-           (' (' + '; '.join(thin) + ')') if thin else '',
-           '; %d timepoint(s) have a single repeat' % n_one if n_one else ''),
-    ])
+        COUPON_TXT = None
+    if COUPON_TXT:
+        doc.add_paragraph('The planned rotation is a Latin square. With the registered '
+                          'exclusions, the additive model adjusts for repeat and time before '
+                          'testing coupon identity: %s. A non-significant test does not '
+                          'exclude a coupon effect.' % COUPON_TXT)
+    thin = cons[cons.n < len(labels)]
 
     # ---------------------------------------------------------------- 6. QC
     doc.add_heading('6. Quality control and limitations', level=1)
     add_bullets(doc, [
-        'Field count: 5 per condition per repeat. These are field replicates on one coupon, not '
-        'biological replicates; n = %d repeats is the biological replication.' % len(labels),
-        'E. coli fields are sparse (tens to a few hundred cells per field versus thousands for '
-        'S. aureus), so its relative noise is much larger and its anti-adhesion values should not '
-        'be interpreted as surface effects.',
-        'Objects larger than 500 px (merged clusters) are excluded by the size filter, so a '
-        'heavily colonised field is a lower bound on the true number. S. aureus at 24 h is close '
-        'to confluent in several fields.',
-        'Repeats are separate staining and imaging sessions: absolute density of the same '
-        'condition varies up to %.1fx between repeats (staining efficiency, illumination, '
-        'exposure), which is why every repeat keeps its own control and why the pooled figure '
-        'averages per-repeat values instead of pooling raw counts.' % batch_ratio,
-        'Imaging format changed after repeat 1: repeat 1 stored the green and red channels as '
-        'separate single-channel images, repeats 2-4 store both channels in each file (green '
-        'in channel 1, red in channel 0, with slight crosstalk in the non-target channel). The '
-        'macro reads only the named channel, so counts stay comparable, but the files are not '
-        'pixel-identical in format.',
-        'Excluded points are not replaced by estimates or by values borrowed from another '
-        'repeat: the affected slots are empty in the figures and listed in Table 2.1. This costs '
-        'degrees of freedom - %d condition-timepoints now rest on fewer than %d repeats - but '
-        'keeps every number in this report a measurement.'
+        'Fields are subsamples of a coupon. Each available repeat contributes one value '
+        'with equal weight. Counts refer to objects in the selected size interval; merged '
+        'objects can reduce the count relative to the number of attached cells.',
+        ('For positive densities with repeated observations, the largest within-condition '
+         'ratio of maximum to minimum is %.1f.' % batch_ratio if batch_ratio is not None
+         else 'No within-condition density ratio is available.'),
+        '%d conditions have fewer than %d retained total-count contrasts. An exclusion based '
+        'on the response itself can change the direction of the retained mean.'
         % (len(thin), len(labels)),
-        'Repeat 4, S. aureus 3 h, LIPSS area: the five fields hold 4 000-5 000 detected objects '
-        'with a median object area of 24-44 px, against 560-760 objects and 70-105 px in the '
-        'control and nanopillar areas imaged in the same session (exposure 0.50 s versus '
-        '0.20-0.30 s). The objects are sub-cell speckle, so the count is an imaging artefact and '
-        'that area is excluded, not interpreted.',
-        'The repeat-1 S. aureus 5 h nanopillar coupon read 0.4 % viability; the repeat-2 re-shot '
-        'of the same coupon read 50.7 %, so the repeat-1 value is a staining artefact and is '
-        'excluded rather than quoted with an uncertainty.',
     ])
 
-    # ---------------------------------------------------------------- 7. provenance
-    doc.add_heading('7. Data and provenance', level=1)
-    add_bullets(doc, [
-        'Raw images: Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014/<species>/<repeat>/<time>/ '
-        '(240 images per repeat, %d in total).' % (240 * len(labels)),
-        'Counts: <repeat N counts dir>/<species>/livedead_raw_counts.csv, one directory per '
-        'repeat (%s).' % ', '.join(lb.replace(' ', '') for lb in labels),
-        'Figures, summary CSVs and the per-repeat anti-adhesion table: %s.' % fig,
-        'Exclusion registry: %s (the screen evidence file sits next to it).'
-        % os.path.basename(excl_path),
-        'Scripts: recount_650_repeat2_imagej.py (counting, ImageJ macro), '
-        'plot_650_multirepeat.py (figures, any number of repeats), '
-        'build_650_exclusion_registry.py (exclusion registry), '
-        'build_650_summary_report.py (this report). Repository github.com/DrFermion/LabToolbox.',
-        ('Reproduce: recount each repeat with recount_650_repeat2_imagej.py --repeats '
-         '"<repeat>" --minpx %d, then build_650_exclusion_registry.py with one --rep per '
-         'repeat, then plot_650_multirepeat.py with the same --rep list plus --exclusions '
-         '<registry CSV> --exclude-3, then this report builder with --exclusions '
-         '<registry CSV> --minpx %d.' % (a.minpx, a.minpx)),
-    ])
-
-    docx_path = os.path.join(SCRATCH, '650nm_repeats_summary_report_%s.docx' % a.date)
-    pdf_path = a.out or os.path.join(SCRATCH, '650nm_repeats_summary_report_%s.pdf' % a.date)
-    doc.save(docx_path)
-    print('docx saved:', docx_path)
-    try:
-        import win32com.client
-        word = win32com.client.Dispatch('Word.Application')
-        word.Visible = False
-        try:
-            d = word.Documents.Open(os.path.abspath(docx_path))
-            d.SaveAs(os.path.abspath(pdf_path), FileFormat=17)
-            d.Close(False)
-        finally:
-            word.Quit()
-        print('pdf saved:', pdf_path, os.path.getsize(pdf_path), 'bytes')
-        try:
-            from pypdf import PdfReader
-            rd = PdfReader(pdf_path)
-            txt = ''.join((pg.extract_text() or '') for pg in rd.pages)
-            print('pages:', len(rd.pages), '| chars:', len(txt),
-                  '| has Table 4.5:', 'Table 4.5' in txt, '| has Figure 4:', 'Figure 4' in txt)
-        except Exception as e:
-            print('pdf check skipped:', e)
-    except Exception as e:
-        print('Word COM export failed:', e)
-    dst = os.path.join(fig, os.path.basename(docx_path))
-    if os.path.abspath(dst) != os.path.abspath(docx_path):
-        shutil.copy2(docx_path, dst)
-        print('copied ->', dst)
+    save_report(doc, fig, '650nm_repeats_summary_report_%s.docx' % a.date, a)
 
 
 if __name__ == '__main__':

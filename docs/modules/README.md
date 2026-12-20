@@ -1,5 +1,9 @@
 # LabToolbox module documentation / LabToolbox 模块实现文档索引
 
+> **Current source / 当前源码** — [Analysis contracts, changes and migration / 计算口径与迁移](../analysis-contracts.md).
+> This page also records historical behaviour. Where a baseline example differs, the migration notes apply. 本页保留历史基线；与当前实现不同处以迁移说明为准。
+> Ten commands / 十个子命令：`python -m labtoolbox --help` (includes `naming` / 含命名解析)。
+
 > [← Documentation home](../README.md) · [English](#english) · [中文](#中文)
 
 ## English

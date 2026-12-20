@@ -27,10 +27,16 @@ Usage
 from __future__ import annotations
 
 import argparse
+from datetime import date
 import os
 
 import numpy as np
 import pandas as pd
+
+if __package__:
+    from .repeat_reporting import paired_fields, repeat_dirs
+else:
+    from repeat_reporting import paired_fields, repeat_dirs
 
 TIMES = ['3h', '5h', '7h', '24h']
 SP_DIR = {'E. coli': 'E.coli', 'S. aureus': 'S.aureus'}
@@ -49,17 +55,17 @@ DOCUMENTED = [
          issue='staining artefact (near-zero viability coupon)',
          detail='Nanopillar coupon read live 1-23 / dead 1700-1870 (viability 0.4 %). The '
                 'run-2 re-shot of the same coupon read 50.7 %, i.e. the run-1 staining failed.',
-         evidence='600nm_repeat2 re-shot, sample 3; see 650nm_repeat2_report_20261022'),
+         evidence='repeat acquisition, sample 3'),
     dict(repeat='repeat 2', species='S. aureus', time='7h', area='', level='group',
          issue='control dropped (no control images)',
          detail='The control area was never imaged at this timepoint of run 2, so no '
                 'anti-adhesion can be formed; the whole timepoint is excluded.',
-         evidence='dataset: S.aureus/repeat 2/7h/ contains only 1-* and 2-* files'),
+         evidence='image inventory: only treated areas recorded'),
     dict(repeat='repeat 2', species='S. aureus', time='24h', area='', level='group',
          issue='contaminated control coupon',
          detail='The control coupon was contaminated (nearly all dead, only the red channel '
                 'was saved): no usable live/dead pair and no usable control.',
-         evidence='dataset note: S.aureus/repeat 2/24h/readme.txt'),
+         evidence='acquisition note'),
     dict(repeat='repeat 4', species='S. aureus', time='3h', area='1', level='cell',
          issue='acquisition anomaly on the LIPSS coupon',
          detail='Every field of this coupon carries 4 000-5 000 detected objects with a median '
@@ -81,13 +87,7 @@ def load_counts(dirpath, sp):
         print('  WARNING: no count table for %s at %s - that repeat/species is NOT in the '
               'registry' % (sp, p))
         return None
-    df = pd.read_csv(p, encoding='utf-8-sig')
-    df = df[df.area != '3'].copy()
-    df['live'] = pd.to_numeric(df['live'], errors='coerce')
-    df['dead'] = pd.to_numeric(df['dead'], errors='coerce')
-    df['total'] = df['live'].fillna(0) + df['dead'].fillna(0)
-    df['area'] = df['area'].astype(str)
-    df['time'] = df['time'].astype(str)
+    df = paired_fields(p)
     df['num'] = pd.to_numeric(df['num'], errors='coerce')
     return df
 
@@ -109,7 +109,7 @@ def apply_exclusions(raw, exclusions):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', required=True)
-    ap.add_argument('--date', default='20261029')
+    ap.add_argument('--date', default=date.today().strftime('%Y%m%d'))
     ap.add_argument('--rep', action='append', default=[])
     ap.add_argument('--agree-pp', type=float, default=25.0,
                     help='two repeats count as agreeing when their AA differs by <= this (pp)')
@@ -118,8 +118,8 @@ def main():
     ap.add_argument('--field-factor', type=float, default=3.0)
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
-    labels = [x.split('=', 1)[0].strip() for x in a.rep]
-    dirs = {x.split('=', 1)[0].strip(): x.split('=', 1)[1].strip() for x in a.rep}
+    dirs = repeat_dirs(a.rep)
+    labels = list(dirs)
 
     raws = {}
     for lb in labels:
@@ -148,7 +148,6 @@ def main():
                         source='documented'))
 
     # ---- apply documented exclusions, then screen what is left --------------------
-    dropped = {(r['repeat'], r['species'], r['time'], r['area']) for r in reg}
     clean = {}
     for (lb, sp), d in raws.items():
         m = pd.Series(False, index=d.index)
@@ -185,7 +184,7 @@ def main():
     def aa(d, t, ar):
         c = d[(d.time == t) & (d.area == 'c')]['total'].astype(float)
         s = d[(d.time == t) & (d.area == ar)]['total'].astype(float)
-        if len(c) < 2 or len(s) < 2:
+        if len(c) < 2 or len(s) < 2 or c.mean() <= 0:
             return np.nan
         return float((c.mean() - s.mean()) / c.mean() * 100.0)
 
@@ -233,7 +232,9 @@ def main():
                                            '%.0f pp from their mean, rule > %.0f pp).'
                                            % (arr[k], others_txt, len(arr) - 1,
                                               pair_gaps[k], devs[k], a.outlier_pp),
-                                    evidence='automated screen', rows_removed=0,
+                                    evidence='automated screen',
+                                    rows_removed=int(((clean[names[k], sp].time == t) &
+                                                      (clean[names[k], sp].area == ar)).sum()),
                                     source='automated'))
                 else:
                     flagged = False

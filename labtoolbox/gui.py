@@ -22,7 +22,11 @@ from labtoolbox.surfmetrics import run as sm_run
 from labtoolbox.semtexture import run as stx_run
 from labtoolbox.contact_schematic import run as schematic_run
 from labtoolbox.common.fonts import pick_tk_font
+from labtoolbox.common.inputs import parse_channel, parse_period_band, positive_float
 from labtoolbox.i18n import tr
+
+
+DEFAULT_SEM_PIXEL_NM = ""  # read calibration from the sidecar unless explicitly supplied
 
 
 class LabToolboxApp:
@@ -170,8 +174,15 @@ class LabToolboxApp:
         self._widgets.append((btn, "浏览..."))
         return row
 
+    def _invoke(self, callback):
+        # Parsing entry widgets happens before the worker thread exists.
+        try:
+            callback()
+        except (ValueError, ArithmeticError, tk.TclError) as exc:
+            messagebox.showerror(tr("错误", self.lang), str(exc))
+
     def _run_button(self, parent, text, callback):
-        btn = ttk.Button(parent, text=tr(text, self.lang), command=callback)
+        btn = ttk.Button(parent, text=tr(text, self.lang), command=lambda: self._invoke(callback))
         btn.pack(pady=10)
         self._widgets.append((btn, text))
         return btn
@@ -192,6 +203,7 @@ class LabToolboxApp:
         if getattr(sys, "frozen", False):
             candidates.append(sys._MEIPASS)  # type: ignore
         candidates.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        candidates.append(sys.prefix)  # data-files installed by pip
         path = None
         for base in candidates:
             p = os.path.join(base, "examples", name)
@@ -307,7 +319,7 @@ class LabToolboxApp:
                          lambda: self._run_async(
                              dloa_run, folder=self.dloa_folder.get(),
                              output_dir=self.dloa_out.get(),
-                             pixel_size_um=1.0 / float(self.dloa_ppm.get())))
+                             pixel_size_um=1.0 / positive_float(self.dloa_ppm.get())))
 
     def _build_semtexture_tab(self):
         tab = ttk.Frame(self.notebook)
@@ -323,7 +335,7 @@ class LabToolboxApp:
         row = ttk.Frame(inner)
         row.pack(fill="x", pady=4)
         for label, var, width, key in [
-                ("像素尺寸 nm（空=自动）", "31.25", 10, "像素尺寸 nm（空=自动）"),
+                ("像素尺寸 nm（空=自动）", DEFAULT_SEM_PIXEL_NM, 10, "像素尺寸 nm（空=自动）"),
                 ("判定窗边长 (µm)", "2", 8, "判定窗边长 (µm)")]:
             lbl = ttk.Label(row, text=tr(label, self.lang), width=22)
             lbl.pack(side="left")
@@ -335,14 +347,24 @@ class LabToolboxApp:
             else:
                 self.stx_tile = v
 
+        band_row = ttk.Frame(inner)
+        band_row.pack(fill="x", pady=4)
+        key = "周期范围 nm（下限 上限，默认 240 800）"
+        label = ttk.Label(band_row, text=tr(key, self.lang))
+        label.pack(side="left", padx=(0, 12))
+        self._widgets.append((label, key))
+        self.stx_band = tk.StringVar()
+        ttk.Entry(band_row, textvariable=self.stx_band, width=16).pack(side="left")
+
         self.stx_out = tk.StringVar(value="output")
         self._output_row(inner, self.stx_out)
         self._run_button(inner, "🚀 运行一致性分析",
                          lambda: self._run_async(
                              stx_run, folder=self.stx_folder.get(),
                              output_dir=self.stx_out.get(),
-                             pixel_nm=(float(self.stx_pxnm.get()) if self.stx_pxnm.get().strip() else None),
-                             tile_um=float(self.stx_tile.get() or 4)))
+                             pixel_nm=(positive_float(self.stx_pxnm.get()) if self.stx_pxnm.get().strip() else None),
+                             band_nm=parse_period_band(self.stx_band.get()),
+                             tile_um=positive_float(self.stx_tile.get() or 2)))
 
     def _build_xdlvo_tab(self):
         tab = ttk.Frame(self.notebook)
@@ -367,7 +389,7 @@ class LabToolboxApp:
         row = ttk.Frame(inner); row.pack(fill="x", pady=4)
         lbl = ttk.Label(row, text=tr("θ 甲酰胺 (°)", self.lang), width=18)
         lbl.pack(side="left"); self._widgets.append((lbl, "θ 甲酰胺 (°)"))
-        self.xd_t3 = tk.StringVar(value="61.5")
+        self.xd_t3 = tk.StringVar(value="60.0")
         ttk.Entry(row, textvariable=self.xd_t3, width=10).pack(side="left")
 
         row = ttk.Frame(inner); row.pack(fill="x", pady=4)
@@ -579,8 +601,8 @@ class LabToolboxApp:
                 sm_run,
                 file=self.sm_file.get().strip() or None,
                 folder=self.sm_folder.get().strip() or None,
-                channel=int(self.sm_ch.get()) if self.sm_ch.get().strip() else None,
-                px=float(self.sm_px.get()) if self.sm_px.get().strip() else None,
+                channel=parse_channel(self.sm_ch.get()),
+                px=positive_float(self.sm_px.get()) if self.sm_px.get().strip() else None,
                 py=None,
                 output_dir=self.sm_out.get()))
 
@@ -839,10 +861,18 @@ class LabToolboxApp:
         self.root.mainloop()
 
 
-def main():
+def main(argv=None):
+    args = sys.argv[1:] if argv is None else argv
+    if args == ["--check-scipy"]:
+        # Run inside the actual frozen application without creating a Tk window.
+        import math
+        from scipy import stats
+        values = (stats.t.cdf(0, 3), stats.f.sf(1, 2, 2), stats.binom.cdf(1, 3, 0.5))
+        return 0 if all(math.isclose(v, 0.5, abs_tol=1e-12) for v in values) else 1
     app = LabToolboxApp()
     app.run()
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

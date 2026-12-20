@@ -12,7 +12,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from ..common.fitting import fit_curve, model_dict
+from ..common.fitting import fit_curve
 from ..common.io_utils import load_table, save_figure, save_csv, ensure_output_dir
 
 
@@ -27,20 +27,24 @@ class GrowthCurveAnalyzer:
         for col in (self.time_col, self.od_col, self.cfu_col):
             if col not in df.columns:
                 raise ValueError(f"缺少列: {col} (可用: {list(df.columns)})")
-        self.data = df[[self.time_col, self.od_col, self.cfu_col]].dropna().copy()
-        self.data[self.time_col] = self.data[self.time_col].astype(float)
-        self.data[self.od_col] = self.data[self.od_col].astype(float)
-        self.data[self.cfu_col] = self.data[self.cfu_col].astype(float)
+        return self._load_frame(df)
+
+    def _load_frame(self, df):
+        data = df[[self.time_col, self.od_col, self.cfu_col]].dropna().astype(float)
+        if data.empty or not np.isfinite(data.to_numpy()).all():
+            raise ValueError("No usable rows or non-finite input")
+        if (data[self.cfu_col] <= 0).any():
+            raise ValueError(f"{self.cfu_col}: log10 requires positive values")
+        self.data = data.sort_values(self.time_col, kind="stable")
         return self
 
     def load_from_lists(self, time_min, od600, cfu_ml):
         """直接传入列表 (用于内嵌数据)"""
-        self.data = pd.DataFrame({
+        return self._load_frame(pd.DataFrame({
             self.time_col: time_min,
             self.od_col: od600,
             self.cfu_col: cfu_ml,
-        })
-        return self
+        }))
 
     def fit_all(self, models=("Gompertz", "Logistic", "Quadratic")):
         """对所有模型拟合 OD 曲线, 返回参数表"""
@@ -56,6 +60,8 @@ class GrowthCurveAnalyzer:
                 "r_squared": r2,
                 "params": ", ".join(f"{v:.4g}" for v in params),
             })
+        if not rows:
+            raise ValueError("No fit available for the requested models and observations")
         return pd.DataFrame(rows).sort_values("r_squared", ascending=False)
 
     def plot(self, output_dir="output"):

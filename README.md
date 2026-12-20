@@ -125,12 +125,14 @@ labtoolbox --help                 # 或命令行
 | `livedead` | LIVE/DEAD 荧光统计 (存活率, 双因素 ANOVA) | pandas, statsmodels, openpyxl |
 | `livedead_cellcounter` | LIVE/DEAD 荧光图像细胞计数 (repeat/时间/区域, 汇总+ANOVA) | numpy, opencv, Pillow |
 | `contact_angle` | 接触角/表面自由能计算 (OWRK 等) | numpy, scipy |
-| `surfmetrics` | AFM/SEM 高度图 → 3D 图 + 粗糙度 (Sa/Sq/Sz) + 表面积 (Sdr) | numpy, scipy, tifffile, igor* |
-| `contact_schematic` | **AFM 流程末端**: 实测几何 (周期/纹深/尖峰间距/柱高) → 细菌黏附 3D 示意图 + 接触几何图 | numpy, scipy, matplotlib, igor* |
+| `surfmetrics` | AFM/SEM 高度图 → 3D 图 + 粗糙度 (Sa/Sq/Sz) + 表面积 (Sdr) | numpy, scipy, tifffile, igor2* |
+| `contact_schematic` | **AFM 流程末端**: 实测几何 (周期/纹深/尖峰间距/柱高) → 细菌黏附 3D 示意图 + 接触几何图 | numpy, scipy, matplotlib, igor2* |
 | `semtexture` | **多块样品一致性**: SEM 织构周期/取向/相干度 + 分块合格区面积 + 缺陷密度 + 批量一致性判据 (周期 CV / 取向 SD / ICC) | numpy, scipy, pandas, matplotlib, Pillow |
 | `naming` | **命名助手**: 目录/文件名 → 结构化字段 (物种/重复/时间/条件/通道/视野) 预览; 规则优先, 可选用户自填 API 或本地模型 (OpenAI 兼容) 兜底 | 仅标准库 (无新增依赖) |
 
-> *`igor` 用于 Bruker .ibw 直读, 需从 GitHub 安装: `pip install "igor @ git+https://github.com/wking/igor"` (PyPI 上的 `igor` 是空壳, 勿装)。
+> *`.ibw` 读取使用 `igor2`：`pip install -e ".[surf]"`。
+
+> **当前版本迁移**：[计算口径、单位与旧表兼容性](docs/analysis-contracts.md)。`python -m labtoolbox --version` 查看版本。
 
 ## 🚀 快速开始
 
@@ -147,7 +149,7 @@ labtoolbox --help
 labtoolbox growth-curve --data data/growth_Ecoli.xlsx
 labtoolbox lipss-dloa --folder data/sem_images/
 labtoolbox sem-texture --folder data/sem_images/ --output 结果目录   # 织构一致性
-labtoolbox xdlvo --angles '{"theta_diiodo":48.2,"theta_water":72.3,"theta_form":61.5}'
+labtoolbox xdlvo --angles '{"theta_diiodo":48.2,"theta_water":72.3,"theta_form":60.0}'
 labtoolbox livedead --file data/livedead.xlsx
 labtoolbox livedead-cellcounter examples/livedead_counter_demo --output 结果目录   # LIVE/DEAD 图像计数 (默认 ImageJ)
 labtoolbox contact-angle --theta1 72.3 --theta2 48.2
@@ -232,10 +234,10 @@ labtoolbox livedead-cellcounter <图像根文件夹> --use-ai         # 一步: 
 ## 🛠️ 从源码构建与打包
 
 ```bash
-pip install -e ".[build]"        # pyinstaller + igor (Bruker .ibw 直读)
+pip install -e ".[build]"        # pyinstaller + igor2 (Bruker .ibw 直读)
 python scripts/fetch_imagej.py   # 下载 ImageJ 1.54 + 本机原生 Temurin 11 JRE -> vendor/imagej
 pyinstaller labtoolbox.spec --noconfirm
-python scripts/verify_bundle.py  # 校验 dist: imagej/ij.jar、jre、计数宏、igor
+python scripts/verify_bundle.py  # 校验 dist: imagej/ij.jar、jre、计数宏、igor2
 ```
 
 CI (GitHub Actions) 在 `v*` tag 上自动构建 **Windows x64 安装包 + 便携 zip**、

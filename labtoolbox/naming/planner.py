@@ -10,8 +10,10 @@ Nothing here renames or moves any source file.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
+from pathlib import Path, PureWindowsPath
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import pandas as pd
@@ -215,6 +217,19 @@ def write_plan_csv(df: pd.DataFrame, path: str) -> str:
     return path
 
 
+def _number(value, name):
+    """Blank cells are missing; malformed identifiers must not be rounded or defaulted."""
+    if pd.isna(value) or not str(value).strip():
+        return None
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"Invalid {name}: {value!r}") from None
+    if not math.isfinite(v) or v < 0 or (name != "time_h" and not v.is_integer()):
+        raise ValueError(f"Invalid {name}: {value!r}")
+    return v if name == "time_h" else int(v)
+
+
 def read_plan_csv(path: str) -> pd.DataFrame:
     df = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
     missing = [c for c in ("rel_path", "channel", "field_no") if c not in df.columns]
@@ -226,9 +241,8 @@ def read_plan_csv(path: str) -> pd.DataFrame:
     df["species"] = df["species"].map(lambda s: schema.canonical_species(s) if str(s).strip() else None)
     df["condition"] = df["condition"].map(lambda s: schema.canonical_condition(s) if str(s).strip() else None)
     df["channel"] = df["channel"].map(lambda s: schema.canonical_channel(s) if str(s).strip() else None)
-    df["repeat"] = pd.to_numeric(df["repeat"].replace("", None), errors="coerce").astype("Float64")
-    df["time_h"] = pd.to_numeric(df["time_h"].replace("", None), errors="coerce").astype("Float64")
-    df["field_no"] = pd.to_numeric(df["field_no"].replace("", None), errors="coerce").astype("Float64")
+    for name in ("repeat", "time_h", "field_no"):
+        df[name] = pd.array([_number(v, name) for v in df[name]], dtype="Float64")
     df["confidence"] = pd.to_numeric(df["confidence"].replace("", "nan"), errors="coerce").astype("Float64")
     df["dry"] = df["dry"].map(lambda s: None if str(s).strip() == "" else str(s).strip().lower() in ("true", "1", "yes", "dry"))
     for c in ("source", "note", "status", "file"):
@@ -256,38 +270,46 @@ def _time_label(t: Any, dry: Any = None) -> str:
     return lab
 
 
+def _image_path(root, relative):
+    """Handle both separators; reject rooted paths and links leaving the input tree."""
+    if pd.isna(relative) or not str(relative).strip():
+        raise ValueError("Empty rel_path")
+    rel = PureWindowsPath(str(relative))
+    if rel.anchor or not rel.parts or ".." in rel.parts:
+        raise ValueError(f"Invalid rel_path: {relative}")
+    path = root.joinpath(*rel.parts).resolve()
+    if root not in path.parents:
+        raise ValueError(f"Outside selected folder: rel_path={relative}")
+    return str(path)
+
+
 def plan_to_livedead(plan: pd.DataFrame, folder: str) -> Dict[str, Any]:
     """Turn a plan into (structure, parse_map) for ``livedead_cellcounter``.
 
     Rows without channel or field number are skipped (reported in warnings).
     """
-    root = os.path.abspath(folder)
+    root = Path(folder).resolve()
     warnings: List[str] = []
     structure: Dict[str, Dict[str, List[str]]] = {}
     parse_map: Dict[str, Tuple[str, str, int]] = {}
     name_only: Dict[str, Tuple[str, str, int]] = {}
     code_by_cond: Dict[str, str] = {}
-    used_codes: set = set()
+    # Reserve all explicit area codes before allocating free-text conditions.
+    used_codes = set(schema.AREA_CODE_DEFAULT.values())
+    for value in plan.get("condition", pd.Series(dtype=object)).dropna():
+        condition = schema.canonical_condition(value)
+        if condition and re.fullmatch(r"Area \d+", condition):
+            used_codes.add(schema.condition_to_area_code(condition))
+    seen_fields, seen_names = set(), set()
     missing_repeat = missing_time = missing_cond = 0
     for r in plan.to_dict("records"):
         ch = schema.canonical_channel(r.get("channel"))
-        try:
-            fld = int(float(r.get("field_no")))
-        except (TypeError, ValueError):
-            fld = None
+        fld = _number(r.get("field_no"), "field_no")
         if ch not in schema.CHANNELS or fld is None:
             continue
-        rep = r.get("repeat")
-        try:
-            rep = int(float(rep))
-        except (TypeError, ValueError):
-            rep = None
-        t = r.get("time_h")
-        try:
-            t = float(t) if t is not None and str(t) != "" else None
-        except (TypeError, ValueError):
-            t = None
-        cond = r.get("condition") or None
+        rep = _number(r.get("repeat"), "repeat")
+        t = _number(r.get("time_h"), "time_h")
+        cond = None if pd.isna(r.get("condition")) else r["condition"]
         cond_key = (schema.canonical_condition(cond) or "Control")
         if cond_key not in code_by_cond:
             code = schema.condition_to_area_code(cond_key, used_codes)
@@ -310,11 +332,20 @@ def plan_to_livedead(plan: pd.DataFrame, folder: str) -> Dict[str, Any]:
         dry = r.get("dry")
         dry = dry if isinstance(dry, bool) else None
         t_label = _time_label(t, dry)
-        abs_path = os.path.normpath(os.path.join(root, str(r["rel_path"])))
+        abs_path = _image_path(root, r["rel_path"])
+        key = os.path.normcase(abs_path)
+        field = (rep_label, t_label, code, fld, ch)
+        if key in parse_map or field in seen_fields:
+            raise ValueError(f"Duplicate path or field/channel {field}: {r['rel_path']}")
+        seen_fields.add(field)
         structure.setdefault(rep_label, {}).setdefault(t_label, []).append(abs_path)
-        parse_map[os.path.normcase(os.path.abspath(abs_path))] = (code, ch, fld)
-        base = os.path.basename(abs_path)
-        name_only.setdefault(base, (code, ch, fld))
+        parse_map[key] = (code, ch, fld)
+        base = os.path.basename(key)
+        if base in seen_names:
+            name_only.pop(base, None)
+        else:
+            name_only[base] = parse_map[key]
+            seen_names.add(base)
     if missing_repeat:
         warnings.append(f"{missing_repeat} 行缺少 repeat，已归入 repeat 1")
     if missing_time:
@@ -339,9 +370,8 @@ def make_parse_fn(packed: Dict[str, Any]) -> Callable[[str], Optional[Tuple[str,
     nm = packed.get("name_only") or {}
 
     def _parse(path: str):
-        key = os.path.normcase(os.path.abspath(path))
-        if key in pm:
-            return pm[key]
-        return nm.get(os.path.basename(str(path)))
+        if not os.path.dirname(path):
+            return nm.get(os.path.normcase(os.fspath(path)))
+        return pm.get(os.path.normcase(os.path.abspath(path)))
 
     return _parse

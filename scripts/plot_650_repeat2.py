@@ -25,7 +25,7 @@ Borrowed control: --borrow "S.aureus|7h" replaces a missing repeat-2 control at 
 timepoint with the repeat-1 control (marked with a dagger in the figures).
 
 Usage
-  python plot_650_repeat2.py --demo --out <dir> --exclude-3 --borrow "S.aureus|7h"
+  python plot_650_repeat2.py --demo --out <dir> --exclude-3
   python plot_650_repeat2.py --ic <...>/imagej_counts_repeat2 --ic-r1 <...>/imagej_counts \
       --out <dir> --borrow "S.aureus|7h" --exclude-3
 """
@@ -33,7 +33,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import re
 import textwrap
 
 import numpy as np
@@ -45,6 +44,11 @@ from matplotlib.patches import Patch
 from matplotlib.ticker import FuncFormatter
 from scipy import stats
 
+if __package__:
+    from .repeat_reporting import read_fields
+else:
+    from repeat_reporting import read_fields
+
 AREA_UM2 = 46946.10
 K = 1e8 / AREA_UM2
 SPECIES = [('E.coli', 'E. coli'), ('S.aureus', 'S. aureus')]
@@ -54,34 +58,11 @@ AREA_SHORT = {'c': 'Ctrl', '1': 'LIPSS', '2': 'Nano', '3': 'Nano\nre-shot'}
 SURF_COLOR = {'c': '#9E9E9E', '1': '#1565C0', '2': '#EF6C00', '3': '#6A1B9A'}
 C_LIVE, C_DEAD = '#2E7D32', '#C62828'
 DEMO_TAG = 'TEMPLATE - layout preview; repeat-2 values are placeholders, NOT measurements'
-R1_DIR = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
-          'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014/imagej_counts')
 
 
-def load_raw(path, keep_red_only=True):
-    """Read the engine-format count table.
-
-    Rows with only one channel are kept when keep_red_only is set: S. aureus
-    repeat 2 / 24 h has a contaminated control coupon where the red channel was
-    counted as TOTAL cells (no green channel). For those rows live = NaN,
-    total = red count, so viability is unavailable but the total is usable.
-    """
-    raw = pd.read_csv(path, encoding='utf-8-sig')
-    raw['g_image'] = raw['g_image'].fillna('')
-    raw['r_image'] = raw['r_image'].fillna('')
-    if keep_red_only:
-        raw = raw[(raw.g_image != '') | (raw.r_image != '')].copy()
-    else:
-        raw = raw[(raw.g_image != '') & (raw.r_image != '')].copy()
-    raw['live'] = pd.to_numeric(raw['live'], errors='coerce')
-    raw['dead'] = pd.to_numeric(raw['dead'], errors='coerce')
-    raw = raw[~(raw.live.isna() & raw.dead.isna())].copy()
-    raw['red_only'] = raw['live'].isna() & raw['dead'].notna()
-    raw['total'] = raw['live'].fillna(0) + raw['dead'].fillna(0)
-    raw['area'] = raw['area'].astype(str)
-    raw['time'] = raw['time'].astype(str)
-    raw['repeat'] = raw['repeat'].astype(str)
-    return raw
+def load_raw(path, keep_red_only=False):
+    """Read paired fields. Red-only records are for legacy display by explicit request."""
+    return read_fields(path, keep_red_only=keep_red_only)
 
 
 def demo_raw(rng, sp_dir):
@@ -108,10 +89,15 @@ def demo_raw(rng, sp_dir):
 
 def aa_with_sd(ctrl, trat):
     mc, mt = ctrl.mean(), trat.mean()
-    sc, st = ctrl.std(ddof=1), trat.std(ddof=1)
+    if not np.isfinite(mc) or mc <= 0 or not np.isfinite(mt):
+        return np.nan, np.nan
     aa = (mc - mt) / mc * 100.0
-    rel = np.sqrt((sc / np.sqrt(len(ctrl)) / mc) ** 2 + (st / np.sqrt(len(trat)) / mt) ** 2)
-    return aa, 100.0 * (mt / mc) * rel
+    if min(len(ctrl), len(trat)) < 2:
+        return aa, np.nan
+    # Derivatives of 100 * (1 - mt/mc) remain finite when mt is zero.
+    sc = ctrl.std(ddof=1) / np.sqrt(len(ctrl))
+    st = trat.std(ddof=1) / np.sqrt(len(trat))
+    return aa, 100.0 * np.hypot(st / mc, sc * mt / mc ** 2)
 
 
 def group_stats(raw, times, areas=AREAS):
@@ -309,9 +295,12 @@ def combined_table(r1, r2, times, areas=AREAS, r2_tot=None):
             g2t = st2t[(st2t.time == t) & (st2t.area == ar)]
             if g1.empty and g2t.empty:
                 continue
-            v1 = lambda col: (float(g1[col].iloc[0]) if not g1.empty else np.nan)
-            v2 = lambda col: (float(g2[col].iloc[0]) if not g2.empty else np.nan)
-            v2t = lambda col: (float(g2t[col].iloc[0]) if not g2t.empty else np.nan)
+            def v1(col):
+                return (float(g1[col].iloc[0]) if not g1.empty else np.nan)
+            def v2(col):
+                return (float(g2[col].iloc[0]) if not g2.empty else np.nan)
+            def v2t(col):
+                return (float(g2t[col].iloc[0]) if not g2t.empty else np.nan)
             live, _ = pick(v1('live_cm2'), v2('live_cm2'))
             dead, _ = pick(v1('dead_cm2'), v2('dead_cm2'))
             total, total_sd = pick(v1('total_cm2'), v2t('total_cm2'))
@@ -459,6 +448,10 @@ def main():
     ap.add_argument('--no-marks', action='store_true',
                     help='do not draw the per-repeat mean markers (circles/squares)')
     a = ap.parse_args()
+    if not a.ic and not a.demo:
+        ap.error('--ic is required outside demo mode')
+    if (a.borrow or a.viab_from_r1 or a.drop_r1) and not a.ic_r1:
+        ap.error('repeat-1 options require an explicit --ic-r1 directory')
     os.makedirs(a.out, exist_ok=True)
     borrow = {tuple(x.split('|')) for x in a.borrow}
     viab_r1 = {tuple(x.split('|')) for x in a.viab_from_r1}
@@ -474,9 +467,8 @@ def main():
             R2[sp_label] = d                 # total-cell view (red-as-total rows kept)
             R2V[sp_label] = d[d.live.notna()].copy()   # viability view
             R2RAW[sp_label] = d.copy()       # pristine copy for the control inference
-        r1_dir = a.ic_r1 or (R1_DIR if a.demo else '')
-        if r1_dir:
-            R1[sp_label] = load_raw(os.path.join(r1_dir, sp_dir, 'livedead_raw_counts.csv'))
+        if a.ic_r1:
+            R1[sp_label] = load_raw(os.path.join(a.ic_r1, sp_dir, 'livedead_raw_counts.csv'))
 
     def _norm(x):
         return x.replace('.', '').replace(' ', '').lower()

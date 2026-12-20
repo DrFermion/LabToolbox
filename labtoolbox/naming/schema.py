@@ -11,7 +11,8 @@ contents.  Everything returned by a model is validated here before use.
 """
 from __future__ import annotations
 
-from typing import Any, Dict, Iterable, List, Optional
+import math
+from typing import Any, Dict, Iterable, Optional
 
 # Fields kept per image (plus provenance columns filled by the planner).
 FIELDS = ["species", "repeat", "time_h", "condition", "channel", "field_no", "dry"]
@@ -142,14 +143,14 @@ def coerce_llm_record(raw: Dict[str, Any]) -> Dict[str, Any]:
     out["species"] = canonical_species(raw.get("species"))
     out["condition"] = canonical_condition(raw.get("condition"))
     out["channel"] = canonical_channel(raw.get("channel"))
-    for key, conv, lo, hi in (("repeat", int, 0, 999), ("field_no", int, 0, 9999)):
+    for key, hi in (("repeat", 999), ("field_no", 9999)):
         v = raw.get(key)
         if v is None or (isinstance(v, str) and not v.strip()):
             continue
         try:
-            iv = conv(float(str(v).strip()))
-            if lo <= iv <= hi:
-                out[key] = iv
+            iv = float(str(v).strip())
+            if iv.is_integer() and 0 <= iv <= hi:
+                out[key] = int(iv)
         except (TypeError, ValueError):
             pass
     v = raw.get("time_h")
@@ -173,7 +174,8 @@ def coerce_llm_record(raw: Dict[str, Any]) -> Dict[str, Any]:
     if v is not None:
         try:
             fv = float(str(v).strip())
-            out["confidence"] = max(0.0, min(1.0, fv))
+            if math.isfinite(fv):
+                out["confidence"] = max(0.0, min(1.0, fv))
         except (TypeError, ValueError):
             pass
     note = raw.get("note")

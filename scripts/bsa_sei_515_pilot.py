@@ -1,23 +1,10 @@
 # -*- coding: utf-8 -*-
+"""Curvature sensitivity for three calibrated ZSensor Retrace fields.
+
+The same conditional day-zero ripple proxy is used for the curvature
+lookup applied to all fields. This is not a measured adsorption contrast.
 """
-bsa_sei_515_pilot.py — BSA 蛋白在 515nm 激光织构真实 AFM 面上的 SEI 几何效应 pilot
-
-问题: 激光纹理对"蛋白级"(BSA, R≈3.5 nm)吸附热力学的影响有多大? 对比: 对细菌级(µm)是
-"能量降到平面 ~16%" 的大效应; 蛋白比纹理特征小两个数量级, 预期小 —— 本 pilot 把它算出来。
-
-方法:
-  1) 自检 (先跑, 不过关不许看结果): 
-     a. BSA 的 ΔG 复现交付值 (protein_adhesion_prediction.csv day0 行, 差 ≤0.1 mJ/m²);
-     b. Derjaguin 接触能量复现交付 barrier (day0);
-     c) SEI(平面) vs 解析 Derjaguin: R=450 nm 应差很小; R=3.5 nm 差的量级 = O(λ/R), 如实报;
-     d. 网格收敛 (n=200/400/800);
-     e. 几何因子对化学的敏感性 (三种表面能算同一因子, 应基本不变量).
-  2) 曲率曲线: 圆柱形谷/脊 (曲率半径 Rc = 6 nm → 2000 nm) 上 BSA 的 U_sei/U_flat;
-  3) 真实 AFM 场 (LIPSS-10x10 / NP-10x10 / VirginSS): 逐像素主曲率 → 查曲线 → 因子分布;
-  4) 出图 CSV + 自检日志.
-
-单位: 长度 nm, 能量 J (kT = k_B*298.15K = 4.1145e-21 J).
-"""
+from pathlib import Path
 import io
 import os
 import sys
@@ -28,15 +15,14 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-sys.path.insert(0, r"E:\LabToolbox")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts.surface_series import read_surface_series  # noqa: E402
+from scripts.protein_series import SURFACES, series_parser, as_surface  # noqa: E402
 from labtoolbox.xdlvo.xdlvo import delta_g, SurfaceEnergy                  # noqa: E402
-from labtoolbox.xdlvo.sei import (sei_sphere_on_flat, sei_sphere_on_surface,  # noqa: E402
-                                  sphere_lower)
+from labtoolbox.xdlvo.sei import sei_sphere_on_flat, sei_sphere_on_surface  # noqa: E402
 from labtoolbox.surfmetrics.surfmetrics import (load_heightmap, plane_subtract,  # noqa: E402
                                                 despike_z)
 
-OUT = r"E:\LabToolbox\output\bsa_sei_515_20260924"
-os.makedirs(OUT, exist_ok=True)
 LOG = io.StringIO()
 
 
@@ -58,14 +44,6 @@ R_BSA = 3.5
 SA = SurfaceEnergy(31.56, 0.43, 68.32, 2 * np.sqrt(0.43 * 68.32), 31.56 + 2 * np.sqrt(0.43 * 68.32))
 R_SA = 450.0
 
-DG_CSV = r"E:\LabToolbox\output\xdlvo_515nm_20260912\xdlvo_515nm_dG.csv"
-DELIVERED = r"E:\LabToolbox\output\xdlvo_protein_20260912\protein_matrix_common.csv"
-AFM = {
-    "LIPSS": r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - Ruinong Pan_Antibacterial Surfaces\AFM Steel Samples\515 samples\AFM_515nm-maps_20260827\515LIPSS-10x10_area2.ibw",
-    "Nanopillar": r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - Ruinong Pan_Antibacterial Surfaces\AFM Steel Samples\515 samples\AFM_515nm-maps_20260901\515 NP-10x10-area1.ibw",
-    "Control": r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - Ruinong Pan_Antibacterial Surfaces\AFM Steel Samples\515 samples\AFM_515nm-maps_20260825\VirginSS-6_512points-unflattened.ibw",
-}
-
 
 def derjaguin_U(dG, R_nm, h_nm=None):
     """显式 SI 单位 Derjaguin 球-平面 (h_nm=None → 接触位置 h0). 返回 J."""
@@ -78,7 +56,6 @@ def derjaguin_U(dG, R_nm, h_nm=None):
 
 def sei_cyl_factor(Rc_nm, R_nm, dG, concave=True, n=400):
     """圆柱谷(concave)/脊(convex) 曲率半径 Rc 上的因子 = U_sei/U_flat. 场构建在球网格分辨率上."""
-    _, _, _, _, _ = sphere_lower(R_nm, n=n)
     ax = np.linspace(-R_nm, R_nm, n)
     X, Y = np.meshgrid(ax, ax)
     x = X.copy()
@@ -87,52 +64,51 @@ def sei_cyl_factor(Rc_nm, R_nm, dG, concave=True, n=400):
     z = zc if concave else -zc
     u_curved = sei_sphere_on_surface(R_nm, z, I_M=I_M, dG=dG, n=n)
     u_flat = sei_sphere_on_flat(R_nm, I_M=I_M, dG=dG, n=n)
+    if not np.isfinite(u_flat) or u_flat == 0:
+        raise ValueError('Undefined curvature ratio: invalid flat reference')
     return u_curved / u_flat
 
 
-def main():
-    # ---------- 数据加载 ----------
-    raw = pd.read_csv(DG_CSV, encoding="utf-8-sig")
-    surf = raw.drop_duplicates(["surface", "day"])[["surface", "day", "gamma_LW", "gamma_plus", "gamma_minus"]]
-    surf = surf.sort_values(["surface", "day"]).reset_index(drop=True)
+def field_histogram(deviation, limit, bins=140):
+    """Pool an entire field, not one series per image column."""
+    values = np.asarray(deviation, dtype=float).ravel()
+    if not values.size or not np.isfinite(limit) or limit <= 0:
+        raise ValueError('Invalid histogram range or empty field')
+    counts, edges = np.histogram(values, bins=bins, range=(-limit, limit))
+    if counts.sum() != values.size:
+        raise ValueError('Non-finite deviation or a value outside the histogram range')
+    return counts, edges
 
-    def se_of(row):
-        g = (row["gamma_LW"], row["gamma_plus"], row["gamma_minus"])
-        return SurfaceEnergy(g[0], g[1], g[2], 2 * np.sqrt(g[1] * g[2]), g[0] + 2 * np.sqrt(g[1] * g[2]))
 
-    fresh = {r["surface"]: se_of(r) for _, r in surf[surf["day"] == 0].iterrows()}
+def main(argv=None):
+    parser = series_parser(__doc__)
+    for key in ('lipss', 'pillars', 'control'):
+        parser.add_argument('--' + key, required=True, type=Path, help='Calibrated multichannel IBW')
+    args = parser.parse_args(argv)
+    surf = read_surface_series(args.series, required_days=(0,), required_surfaces=SURFACES)
+    maps = {'LIPSS': args.lipss, 'Nanopillar': args.pillars, 'Control': args.control}
+    if len({p.resolve() for p in maps.values()}) != len(maps):
+        parser.error('Each surface requires a separate IBW field')
+    fields = {}
+    for name, path in maps.items():
+        if path.suffix.lower() != '.ibw':
+            parser.error('Expected a calibrated ZSensor Retrace IBW field')
+        z, px, py = load_heightmap(str(path), 'zsr')
+        if (not all(p is not None and np.isfinite(p) and p > 0 for p in (px, py))
+                or not np.isfinite(z).all() or min(z.shape) < 3 or z.shape[0] != z.shape[1]):
+            raise ValueError('Expected a finite square IBW with a positive ScanSize')
+        fields[name] = z, px, py
+    OUT = args.output
+    OUT.mkdir(parents=True, exist_ok=False)
+    LOG.seek(0)
+    LOG.truncate(0)
+    fresh = {r.surface: as_surface(r) for _, r in surf[surf.day == 0].iterrows()}
     log("=== 表面能 (day 0) ===")
     for k, v in fresh.items():
         log(f"  {k}: {v}")
 
-    # ---------- 自检 a: BSA ΔG vs 交付值 ----------
-    log("\n=== 自检 a: BSA ΔG 复现交付值 (protein_matrix_common.csv) ===")
-    deliv = pd.read_csv(DELIVERED, encoding="utf-8-sig")
-    dd0 = deliv[(deliv["protein"].astype(str).str.contains("BSA")) & (deliv["day"] == 0)]
-    ok_a = True
-    for _, r in dd0.iterrows():
-        dgc = delta_g(fresh[r["surface"]], BSA, I_M)
-        tol = 0.15
-        good = abs(dgc["LW"] - r["dG_LW"]) < tol and abs(dgc["AB"] - r["dG_AB"]) < tol
-        ok_a &= good
-        log(f"  {r['surface']:>12}: LW {dgc['LW']:+.3f} (交付 {r['dG_LW']:+.3f}) | "
-            f"AB {dgc['AB']:+.3f} (交付 {r['dG_AB']:+.3f}) | ADH {dgc['ADH']:+.3f} (交付 {r['dG_ADH']:+.3f})"
-            f"  {'✓' if good else '✗'}")
-
-    # ---------- 自检 b: Derjaguin 接触能量 vs 交付 barrier ----------
-    log("\n=== 自检 b: Derjaguin 接触能量 (kT) vs 交付 barrier_kT ===")
-    cfg = {"LIPSS": 40.7, "Nanopillar": 38.4}   # 默认值; 若交付表中有数值则以其为准
-    for _, r in dd0.iterrows():
-        if r["surface"] in cfg and np.isfinite(pd.to_numeric(r.get("barrier_kT"), errors="coerce")):
-            cfg[r["surface"]] = float(r["barrier_kT"])
-    ok_b = True
-    for name, target in cfg.items():
-        u = derjaguin_U(delta_g(fresh[name], BSA, I_M), R_BSA) / KT
-        good = abs(u - target) / target < 0.08
-        ok_b &= good
-        log(f"  {name:>12}: 计算 {u:.1f} kT vs 交付 {target} kT  差 {abs(u - target) / target * 100:.1f}%  "
-            f"{'✓' if good else '✗'}")
-
+    # A fixed historical contact value is not a calibration target for new inputs.
+    log('The flat-surface checks use LW + AB only; compare signed contact energies.')
     # ---------- 自检 c: SEI(平面) vs Derjaguin ----------
     log("\n=== 自检 c: SEI(平面) vs 解析 Derjaguin ===")
     dg_sa = delta_g(fresh["LIPSS"], SA, I_M)
@@ -157,10 +133,6 @@ def main():
     for name in ("LIPSS", "Control 316L"):
         f = sei_cyl_factor(100.0, R_BSA, delta_g(fresh[name], BSA, I_M), concave=True, n=300)
         log(f"  {name:>12}: factor = {f:.5f}")
-    aged = surf[(surf["surface"] == "LIPSS") & (surf["day"] == 13)]
-    if len(aged):
-        f = sei_cyl_factor(100.0, R_BSA, delta_g(se_of(aged.iloc[0]), BSA, I_M), concave=True, n=300)
-        log(f"  LIPSS day13 : factor = {f:.5f}")
 
     # ---------- 曲率曲线 ----------
     log("\n=== 曲率曲线 (BSA, LIPSS fresh 化学) ===")
@@ -182,26 +154,17 @@ def main():
     field_stats = []
     fig_maps = []
     factor_arrays = {}
-    for name, path in AFM.items():
-        z, px, py = load_heightmap(path, None)
-        if px is None:
-            px = py = 10000.0 / (z.shape[1] - 1)
-        if py is None:
-            py = px
+    for name, path in maps.items():
+        z, px, py = fields[name]
         z, _n_spk = despike_z(plane_subtract(z))
         # 主曲率 (Hessian 特征值, 取 |特征值| 最大者)
         zy, zx = np.gradient(z, py, px)
-        zyy, zyx = np.gradient(zy, py, px)
+        zyy, _ = np.gradient(zy, py, px)
         zxy, zxx = np.gradient(zx, py, px)
-        kappa = np.full_like(z, np.nan)
-        for (a, b, c) in ((zxx, zxy, zyy),):  # noqa: B007
-            tr = a + c
-            det = a * c - b ** 2
-            disc = np.sqrt(np.clip((tr / 2) ** 2 - det, 0, None))
-            k1 = tr / 2 + disc
-            k2 = tr / 2 - disc
-            kk = np.where(np.abs(k1) >= np.abs(k2), k1, k2)
-            kappa = kk
+        centre = (zxx + zyy) / 2
+        offset = np.hypot((zxx - zyy) / 2, zxy)
+        k1, k2 = centre + offset, centre - offset
+        kappa = np.where(np.abs(k1) >= np.abs(k2), k1, k2)
         Rc_px = 1.0 / np.maximum(np.abs(kappa), 1e-7)
         # 因子插值 (签: kappa>0 = 谷/concave)
         f_conc = np.interp(np.log(Rc_px.ravel()), np.log(Rcs), fp_conc.values,
@@ -243,9 +206,9 @@ def main():
     ax.axvline(fs.loc[0, "Rc_min_nm"], color="#4C72B0", ls=":", lw=1)
     ax.axhline(0, color="k", lw=0.8)
     ax.set_xlabel("Local feature curvature radius  Rc (nm)")
-    ax.set_ylabel("Geometric factor  U_texture / U_flat  − 1  (%)")
-    ax.set_title("BSA (R = 3.5 nm) on 515 nm laser texture — geometric effect of surface curvature\n"
-                 "(shaded: curvature range resolved on the real LIPSS AFM scan)", fontsize=10.5, fontweight="bold")
+    ax.set_ylabel('Curved / flat energy minus one (%)')
+    ax.set_title('Curvature model for BSA (R = 3.5 nm)\n'
+                 'Shading: first percentile to median radius in the ripple field', fontsize=10.5)
     ax.legend(frameon=False)
     ax.tick_params(direction="in")
     ax.spines["top"].set_visible(False)
@@ -255,16 +218,19 @@ def main():
     plt.close(fig)
 
     # 直方图 (统一 x/y 范围便于横比; log y 保留主体可见)
-    g = float(np.ceil(max(np.percentile(np.abs((factor_arrays[k] - 1) * 100), 99.9)
-                          for k in factor_arrays)) + 1.0)
     devs_ = {k: (factor_arrays[k] - 1) * 100 for k in factor_arrays}
-    hist_max = max(int(np.histogram(devs_[k], bins=140, range=(-g, g))[0].max()) for k in devs_)
+    g = float(np.ceil(max(np.abs(dev).max() for dev in devs_.values())) + 1.0)
+    hist = {k: field_histogram(dev, g) for k, dev in devs_.items()}
+    hist_max = max(counts.max() for counts, _ in hist.values())
+    bins = []
     fig, axes = plt.subplots(1, 3, figsize=(11.5, 3.5))
     for ax, name in zip(axes, ("LIPSS", "Nanopillar", "Control")):
         dev = devs_[name]
-        ax.hist(dev, bins=140, range=(-g, g),
-                color={"LIPSS": "#4C72B0", "Nanopillar": "#DD8452", "Control": "#7F7F7F"}[name],
-                edgecolor="none")
+        counts, edges = hist[name]
+        bins.extend((name, left, right, count)
+                    for left, right, count in zip(edges[:-1], edges[1:], counts))
+        ax.stairs(counts, edges, fill=True, color={
+            'LIPSS': '#4C72B0', 'Nanopillar': '#DD8452', 'Control': '#7F7F7F'}[name])
         ax.axvline(0, color="k", lw=0.8)
         ax.set_yscale("log")
         ax.set_xlim(-g, g)
@@ -275,7 +241,10 @@ def main():
         ax.tick_params(direction="in")
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
-    fig.suptitle("BSA geometric factor distribution on real 515 nm AFM fields (ZSR) — log counts, common x-range",
+    pd.DataFrame(bins, columns=['surface', 'left_pct', 'right_pct', 'pixels']).to_csv(
+        OUT / 'bsa_factor_histogram.csv', index=False, encoding='utf-8-sig')
+    axes[0].set_ylabel('Pixels per bin (log scale)')
+    fig.suptitle("BSA curvature model on ZSR fields — common bins across whole fields",
                  fontsize=11, fontweight="bold")
     fig.tight_layout(rect=(0, 0, 1, 0.93))
     fig.savefig(os.path.join(OUT, "fig2_bsa_field_factor_hist.png"), dpi=200, bbox_inches="tight")
@@ -298,10 +267,6 @@ def main():
         fig.savefig(os.path.join(OUT, f"fig3_map_{name}.png"), dpi=200, bbox_inches="tight")
         plt.close(fig)
 
-    # ---------- 汇总自检 ----------
-    log("\n=== 自检汇总 ===")
-    log(f"  a. BSA ΔG 复现: {'通过 ✓' if ok_a else '未通过 ✗'}")
-    log(f"  b. Derjaguin barrier 复现: {'通过 ✓' if ok_b else '未通过 ✗'}")
     log(f"  输出目录: {OUT}")
 
     with io.open(os.path.join(OUT, "bsa_sei_selfcheck.txt"), "w", encoding="utf-8") as f:

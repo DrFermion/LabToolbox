@@ -1,5 +1,9 @@
 # surfmetrics — AFM/SEM height maps: 3-D views, ISO areal roughness and area ratio / AFM/SEM 高度图：3D 图、ISO 面积粗糙度与表面积比
 
+> **Current source / 当前源码** — [Analysis contracts, changes and migration / 计算口径与迁移](../analysis-contracts.md).
+> This page also records historical behaviour. Where a baseline example differs, the migration notes apply. 本页保留历史基线；与当前实现不同处以迁移说明为准。
+> Multichannel IBW auto-selection requires ZSensor Retrace (or ZSensor metadata). Other channels require explicit selection. 多通道自动模式不再静默改用 Height；其他通道显式指定。
+
 > [← Module index](README.md) · [English](#english) · [中文](#中文)
 
 ## English
@@ -14,14 +18,14 @@ A second `gwyddion` backend can delegate leveling and statistics to the open-sou
 
 | Format | Loader | Notes |
 |---|---|---|
-| `.ibw` (Bruker/Igor binary wave) | `igor.binarywave.load` | Direct read; channel auto-selection, unit auto-conversion and `ScanSize` calibration (see below) |
-| `.tif` / `.tiff` / `.png` | `tifffile.imread` | Treated as a height matrix; first plane used if 3-D; **pixel size must be supplied** (`--px`) |
+| `.ibw` (Bruker/Igor binary wave) | `igor2.binarywave.load` | Direct read; channel auto-selection, unit auto-conversion and `ScanSize` calibration (see below) |
+| `.tif` / `.tiff` / `.png` | tifffile (first TIFF page) / Pillow (PNG) | Height matrix; first component for RGB; supply pixel size (`--px`). No IBW channel selection. |
 | `.txt` / `.csv` / `.xyz` | `numpy.loadtxt(ndmin=2)` | Either a raw height matrix, or 3 columns `x, y, z` reshaped to a matrix via unique x/y values |
 
 `.ibw` handling details (`load_heightmap`):
 
 * Channel labels are taken from the wave `labels`; if empty, `channel_names()` falls back to the `ChannelNDataType` entries in the wave note. Name aliases: `zsr`, `zsensor`, `zs`, `zsensorretrace` → ZSensor Retrace; `height`, `heightretrace` → Height Retrace; integers are used as raw indices.
-* **Automatic channel priority: ZSensor Retrace (`zsensor`) > Height Retrace (`height`) > first channel with `std > 1e-9`** (a warning is printed in the last case). Rationale in the source: ZSR is the raw piezo-sensor feedback (unfiltered/unlevelled) and is the correct channel for roughness; Height Retrace is software-smoothed and underestimates relief. Use `--channel height` to reproduce the old convention.
+* **Automatic selection:** a multichannel wave requires ZSensor Retrace or ZSensor metadata. There is no fallback to Height or an arbitrary channel. A 2-D wave has a single unnamed plane: omit `channel` or use index 0, not a channel name. The stored 2-D values are not rescaled.
 * Unit heuristic: if the channel's standard deviation lies in `1e-12 < std < 1e-4`, the data are assumed to be in **metres** and multiplied by `1e9` to nm; otherwise they are taken as nm/relative units. A converted channel with `std < 1e-3` is rejected as "no valid height data".
 * Calibration: `ScanSize: <value>` (metres) is parsed from the wave note; `px = py = ScanSize·1e9 / max(shape)` (nm/px). No note → pixel size unknown.
 * Folder batch mode (`folder=`/`--folder`) globs `*.ibw` first and falls back to `*.tif`; non-recursive, sorted.
@@ -41,7 +45,7 @@ Per-file result dicts (Python backend): `file`, `path`, `Sa_nm`, `Sq_nm`, `Sz_nm
 ### End-to-end pipeline
 
 1. **Resolve input files** (`folder` → glob, or `file` → one path/list; raise if neither/empty).
-2. **Channel resolution** (for `.ibw`): read channel names of the first file; if `channel` is a name, resolve it on every file and require the same index; if no explicit channel and a ZSensor channel exists, select it automatically. `auto_zs = (selected channel == zsensor index)`.
+2. **Channel resolution**: check each file before analysis. A batch must have a common index and ZSR status. An explicit channel for non-IBW input raises an error.
 3. **Default preprocessing:** when `plane`/`despike` are `None`, they default to `auto_zs` (ZSR → 2-D plane subtraction + 5σ median despiking **on**; Height/other → off). Explicit `True`/`False` override.
 4. **Load height map** per file; optionally `plane_subtract(z)` and `despike_z(z)`.
 5. **Pixel size** per file: explicit `px`/`py`, else from `.ibw` calibration; `py` defaults to `px`. The Python backend raises if the pixel size is still unknown.
@@ -128,7 +132,7 @@ The Python side builds a WSL command per file (`_win2wsl` maps `F:\x` → `/mnt/
 |---|---|---|
 | `file` | `None` | One path or a list of paths |
 | `folder` | `None` | Batch folder; `*.ibw`, else `*.tif` |
-| `channel` | `None` | `.ibw` channel index or name (`zsr`/`height`/…); `None` = auto (ZSR preferred) |
+| `channel` | `None` | `.ibw` only: index or label (`zsr`/`height`/…). Auto requires ZSR for multichannel input. |
 | `px`, `py` | `None` | Pixel size (nm); `py` defaults to `px`; read from `.ibw` calibration when available |
 | `output_dir` | `"output"` | Output directory |
 | `z_mode` | `"real"` | 3-D z scaling: `"real"` / `"auto"` / numeric factor |
@@ -145,7 +149,7 @@ CLI `labtoolbox surfmetrics --file … | --folder … [--channel …] [--px …]
 
 ### Implementation notes
 
-* Package `labtoolbox/surfmetrics/surfmetrics.py` (872 lines). Dependencies: NumPy, SciPy, matplotlib (Agg), `tifffile`; `igor` from `https://github.com/wking/igor` for `.ibw`; optional WSL + Gwyddion for the Gwyddion backend.
+* Python dependencies include NumPy, SciPy, matplotlib, tifffile, Pillow and `igor2` (`.[surf]`).
 * Functions: `load_heightmap`, `surface_metrics`, `_setup_cjk_font`, `_apply_z_ticks`, `_cbar`, `_z_scale_bar`, `plot3d`, `_norm_dir`, `stripe_orientation`, `_sample_line`, `plot_profiles`, `profile_lines_for`, `plot_grid`, `_win2wsl`, `gwy_batch_wsl`, `_profile_cells`, `channel_names`, `resolve_channel`, `plane_subtract`, `despike_z`, `run`.
 * Figure fonts are resolved by `labtoolbox.common.fonts` (`setup_matplotlib_cjk`, wrapped by the module's cached `_setup_cjk_font`): Windows Microsoft YaHei/SimHei, macOS PingFang/Hiragino, Linux Noto/WenQuanYi, with `LABTOOLBOX_CJK_FONT` as an override; figure text otherwise falls back to DejaVu Sans.
 * Figure titles and CSV headers are English; warnings (channel choice, unit conversion) are printed to stdout in Chinese.
@@ -156,14 +160,14 @@ CLI `labtoolbox surfmetrics --file … | --folder … [--channel …] [--px …]
 * **Only mean removal is applied by `surface_metrics`.** `Sa`/`Sq` are relative to the mean plane of the loaded matrix; tilt/form is **not** removed unless `plane=True` (or the auto-ZSR path is active). For raw Height Retrace data the tilt inflates Sa/Sq/Sz substantially (verified example: a 0.05 slope gave Sa = 33.4 nm raw vs 12.1 nm after plane subtraction on the same synthetic surface).
 * **Sz is max−min, not a robust amplitude.** Isolated spikes and scan faults dominate `Sz`; despiking only removes single-pixel spikes.
 * **Unit auto-detection can fail silently.** A genuinely flat surface whose metre-scale standard deviation is below `1e-12` would be taken as already in nm (error ≈1e9); a surface stored in nm with std > `1e-4` is kept (correct), but intermediate formats are ambiguous. Always check the printed `std=…` line.
-* **`.ibw` channel selection is name/substring based**; channel names can be missing (fallback via wave note) and index consistency across files is enforced — mixed files raise.
+* Channel aliases match normalised labels, not arbitrary substrings. Missing labels can be resolved from a wave note.
 * **Pixel-size requirement.** TIFF/PNG/TXT inputs carry no calibration: the Python backend refuses to produce metrics without `px`, and the Gwyddion backend quietly skips figures/metrics (`Sdr = None`) when no pixel size is available.
 * **`Sdr` is a triangulation of the sampled grid** — it depends on pixel size and sampling; at very coarse sampling the true roughness is underrepresented, and noise inflates it (each pixel contributes its local slope).
 * **Height maps in folder mode are limited to `.ibw`/`.tif`**; `.txt/.csv/.xyz` must be passed via `file` (single file or list).
 * **`profile_mode="cross"` draws a 90° ruler by project convention**, not the measured FFT angle; the measured angle is only in the CSV/report fields. Use `stripe_angle` when the ripples are not X-aligned.
 * **`stripe_orientation` half-plane masking** keeps rows above the FFT centre; the angle is folded to `[−90, 90)`. The `strength` is a ratio to the median spectral magnitude and is not comparable across images with different noise/contrast (it can be enormous for clean synthetic patterns).
 * **Gwyddion results are hybrid:** `Sa/Sq/Sz/skew/kurt` come from the Gwyddion kernel (with its own leveling), while `S3d/Sproj/Sdr` are computed in Python from the separately pre-processed matrix — the row mixes two pipelines, so cross-backend comparisons must compare like-for-like columns.
-* **Gwyddion backend requires WSL Ubuntu + `/usr/local/bin/gwy_batch.py`**; it is Windows-specific (WSL paths) and fails on macOS/Linux builds. The `igor` package must be installed from GitHub (PyPI `igor` is an empty placeholder).
+* The optional Gwyddion backend requires a configured Ubuntu/WSL kernel. In a batch, inconsistent channel indices are rejected before processing.
 * `z_mode="auto"` exaggerates z visually; the title tags it, but the quantitative metrics are unaffected. `z_bar`/`_z_scale_bar` are cosmetic; `zlim` is restored after drawing so the physical box ratio is preserved.
 * The 3-D grid assumes square pixels (`py = px`) and caps the panel count implicitly at 9 for the intended layout.
 
@@ -180,7 +184,7 @@ CLI `labtoolbox surfmetrics --file … | --folder … [--channel …] [--px …]
 * ASME B46.1-2019. *Surface Texture (Surface Roughness, Waviness, and Lay).* ASME. (profile/areal surface texture terminology in engineering practice)
 * Leach R (ed.). *Characterisation of Areal Surface Texture.* Springer; 2013. (areal parameters, leveling and sampling practice)
 * Nečas D, Klapetek P. Gwyddion: an open-source software for SPM data analysis. *Cent Eur J Phys.* 2012;10(1):181–188. doi:10.2478/s11534-011-0096-2. (Gwyddion kernel used by the optional backend)
-* `igor` Python package for Bruker/Igor binary wave files: https://github.com/wking/igor (the PyPI `igor` package is an empty placeholder — install from GitHub).
+* `igor2` Python reader for Igor binary wave files: https://github.com/AFM-analysis/igor2.
 * Whitehouse DJ. *Surfaces and Their Measurement.* Hermes Penton; 2002. (roughness parameter definitions and instrumentation)
 
 ## 中文
@@ -195,14 +199,14 @@ CLI `labtoolbox surfmetrics --file … | --folder … [--channel …] [--px …]
 
 | 格式 | 读取器 | 说明 |
 |---|---|---|
-| `.ibw`（Bruker/Igor binary wave） | `igor.binarywave.load` | 直读；自动选通道、自动单位换算、从 `ScanSize` 自动标定（见下） |
-| `.tif` / `.tiff` / `.png` | `tifffile.imread` | 视为高度矩阵；3D 时取第一层；**必须提供像素尺寸**（`--px`） |
+| `.ibw`（Bruker/Igor binary wave） | `igor2.binarywave.load` | 直读；自动选通道、自动单位换算、从 `ScanSize` 自动标定（见下） |
+| `.tif` / `.tiff` / `.png` | tifffile（TIFF 首页）/ Pillow（PNG） | 按高度矩阵读取；RGB 取第一分量。需提供像素尺寸（`--px`），不接受 IBW 通道参数。 |
 | `.txt` / `.csv` / `.xyz` | `numpy.loadtxt(ndmin=2)` | 纯高度矩阵，或 `x, y, z` 三列按 x/y 唯一值重排成矩阵 |
 
 `.ibw` 处理细节（`load_heightmap`）：
 
 * 通道标签取自 wave 的 `labels`；为空时 `channel_names()` 回退到 wave note 中的 `ChannelNDataType` 条目。名称别名：`zsr`、`zsensor`、`zs`、`zsensorretrace` → ZSensor Retrace；`height`、`heightretrace` → Height Retrace；整数直接作为通道索引。
-* **自动通道优先级：ZSensor Retrace（`zsensor`）> Height Retrace（`height`）> 第一个 `std > 1e-9` 的通道**（最后一种会打印警告）。源码中的理由：ZSR 是压电传感器原始反馈（未滤波、未调平），才是粗糙度分析应使用的通道；Height Retrace 被软件平滑过，会低估起伏。要复现旧口径用 `--channel height`。
+* **自动模式**：多通道波形必须有 ZSensor Retrace 或 ZSensor 元数据；不会回退到 Height 或任意非空通道。二维波形只有一个无名平面，可省略通道或指定索引 0，不按名称选取，保留原数值尺度。
 * 单位启发式：若通道标准差落在 `1e-12 < std < 1e-4`，按**米**处理并乘 `1e9` 转 nm；否则视为 nm/相对单位。换算后 `std < 1e-3` 的通道按“无有效高度数据”拒绝。
 * 标定：从 wave note 解析 `ScanSize: <值>`（米）；`px = py = ScanSize·1e9 / max(shape)`（nm/px）。没有该字段则像素尺寸未知。
 * 批量模式（`folder=`/`--folder`）先 glob `*.ibw`，没有再 glob `*.tif`；不递归、按名称排序。
@@ -222,7 +226,7 @@ Python 后端的逐文件结果：`file`、`path`、`Sa_nm`、`Sq_nm`、`Sz_nm`�
 ### 端到端流程
 
 1. **解析输入文件**（`folder` → glob，或 `file` → 单路径/列表；两者都缺/为空则报错）。
-2. **通道解析**（`.ibw`）：读第一个文件的通道名；`channel` 为名称时在每个文件上解析并要求索引一致；未显式给 channel 且存在 ZSensor 通道时自动选它。`auto_zs = (所选通道 == zsensor 索引)`。
+2. **通道解析**：分析前逐文件检查；同批索引与 ZSR 类型要一致。非 IBW 文件显式指定通道会报错。
 3. **默认预处理：** `plane`/`despike` 为 `None` 时取 `auto_zs`（ZSR → 开启 2D 平面扣除 + 5σ 中值去尖峰；Height/其他 → 关闭）。显式 `True`/`False` 可覆盖。
 4. **逐文件载入高度图**；按需 `plane_subtract(z)` 与 `despike_z(z)`。
 5. **逐文件像素尺寸**：显式 `px`/`py`，否则用 `.ibw` 标定；`py` 默认等于 `px`。Python 后端在仍未知时抛错。
@@ -309,7 +313,7 @@ Python 侧逐文件构造 WSL 命令（`_win2wsl` 把 `F:\x` → `/mnt/f/x`）�
 |---|---|---|
 | `file` | `None` | 单个路径或路径列表 |
 | `folder` | `None` | 批量目录；先 `*.ibw` 再 `*.tif` |
-| `channel` | `None` | `.ibw` 通道索引或名称（`zsr`/`height`/…）；`None` = 自动（优先 ZSR） |
+| `channel` | `None` | 只适用于 `.ibw`，可用索引或名称；多通道自动模式要求 ZSR。 |
 | `px`、`py` | `None` | 像素尺寸（nm）；`py` 默认等于 `px`；`.ibw` 有标定时自动读取 |
 | `output_dir` | `"output"` | 输出目录 |
 | `z_mode` | `"real"` | 3D z 比例：`"real"` / `"auto"` / 数值放大系数 |
@@ -326,7 +330,7 @@ Python 侧逐文件构造 WSL 命令（`_win2wsl` 把 `F:\x` → `/mnt/f/x`）�
 
 ### 实现说明
 
-* 包 `labtoolbox/surfmetrics/surfmetrics.py`（872 行）。依赖 NumPy、SciPy、matplotlib（Agg）、`tifffile`；`.ibw` 需要来自 `https://github.com/wking/igor` 的 `igor`；Gwyddion 后端另需 WSL + Gwyddion。
+* Python 依赖包括 NumPy、SciPy、matplotlib、tifffile、Pillow 和 `igor2`（`.[surf]`）。
 * 函数：`load_heightmap`、`surface_metrics`、`_setup_cjk_font`、`_apply_z_ticks`、`_cbar`、`_z_scale_bar`、`plot3d`、`_norm_dir`、`stripe_orientation`、`_sample_line`、`plot_profiles`、`profile_lines_for`、`plot_grid`、`_win2wsl`、`gwy_batch_wsl`、`_profile_cells`、`channel_names`、`resolve_channel`、`plane_subtract`、`despike_z`、`run`。
 * 图字体由 `labtoolbox.common.fonts` 解析（模块内的 `_setup_cjk_font` 只是其带缓存的包装）：Windows 微软雅黑/SimHei、macOS PingFang/Hiragino、Linux Noto/WenQuanYi，可用 `LABTOOLBOX_CJK_FONT` 覆盖；都不可用时回退 DejaVu Sans。
 * 图标题与 CSV 表头为英文；通道选择、单位换算等警告以中文打印到 stdout。
@@ -337,14 +341,14 @@ Python 侧逐文件构造 WSL 命令（`_win2wsl` 把 `F:\x` → `/mnt/f/x`）�
 * **`surface_metrics` 只减均值。** `Sa`/`Sq` 相对载入矩阵的均值平面；除非 `plane=True`（或自动 ZSR 路径生效），否则**不**去倾斜/形状。对原始 Height Retrace 数据，倾斜会显著放大 Sa/Sq/Sz（核对示例：同一合成表面上叠加 0.05 坡度后原始 Sa = 33.4 nm，平面扣除后 12.1 nm）。
 * **Sz 是 max−min，不是稳健幅度。** 孤立尖峰与扫描故障会主导 `Sz`；去尖峰只处理单像素尖峰。
 * **单位自动识别可能静默出错。** 真正平坦、米制标准差低于 `1e-12` 的表面会被当作已是 nm（误差约 1e9 倍）；以 nm 存储且 std > `1e-4` 的数据保持正确，但中间量纲有歧义。务必查看打印出的 `std=…` 行。
-* **`.ibw` 通道选择基于名称/子串**；通道名可能缺失（回退 wave note），并且要求跨文件索引一致——混合文件会报错。
+* 通道别名按规范化名称匹配，不做任意子串匹配。标签缺失时会检查 wave note。
 * **像素尺寸必需。** TIFF/PNG/TXT 无标定：Python 后端缺 `px` 时拒绝出指标；Gwyddion 后端在无像素尺寸时静默跳过图/指标（`Sdr = None`）。
 * **`Sdr` 是采样网格的三角剖分**——依赖像素尺寸与采样率；采样过粗会低估真实粗糙度，而噪声会放大它（每个像素都贡献局部坡度）。
 * **批量模式的高度图只支持 `.ibw`/`.tif`**；`.txt/.csv/.xyz` 必须通过 `file`（单文件或列表）传入。
 * **`profile_mode="cross"` 按项目约定画 90° 标尺**，不是实测 FFT 角度；实测角度只在 CSV/报告字段里。条纹不沿 X 时请显式给 `stripe_angle`。
 * **`stripe_orientation` 的半平面掩蔽**保留 FFT 中心以上的行；角度折入 `[−90, 90)`。`strength` 是相对谱中位幅度的比值，不同噪声/对比度的图像之间不可直接比较（对干净的合成图案可能极大）。
 * **Gwyddion 结果是混合的：** `Sa/Sq/Sz/skew/kurt` 来自 Gwyddion 内核（用其自己的调平），而 `S3d/Sproj/Sdr` 由 Python 从另行预处理过的矩阵计算——同一行混了两条流程，跨后端比较时须只比较同类列。
-* **Gwyddion 后端需要 WSL Ubuntu + `/usr/local/bin/gwy_batch.py`**；它依赖 WSL 路径，因此在 macOS/Linux 构建上不可用。`igor` 包必须从 GitHub 安装（PyPI 的 `igor` 是空壳）。
+* 可选 Gwyddion 后端依赖已配置的 Ubuntu/WSL 内核；同批次通道索引不一致时在计算前报错。
 * `z_mode="auto"` 只做视觉夸张（标题会标注），定量指标不受影响。`z_bar`/`_z_scale_bar` 只是装饰；画完会把 `zlim` 复位，保持物理盒比例。
 * 3D 网格假设方形像素（`py = px`），按目标版式实际最多 9 个面板。
 
@@ -361,5 +365,5 @@ Python 侧逐文件构造 WSL 命令（`_win2wsl` 把 `F:\x` → `/mnt/f/x`）�
 * ASME B46.1-2019. *Surface Texture (Surface Roughness, Waviness, and Lay).* ASME.（工程实践中的轮廓/面积表面纹理术语）
 * Leach R (ed.). *Characterisation of Areal Surface Texture.* Springer; 2013.（面积参数、调平与采样实践）
 * Nečas D, Klapetek P. Gwyddion: an open-source software for SPM data analysis. *Cent Eur J Phys.* 2012;10(1):181–188. doi:10.2478/s11534-011-0096-2.（可选后端使用的 Gwyddion 内核）
-* `igor` Python 包（Bruker/Igor binary wave 读取）：https://github.com/wking/igor（PyPI 上的 `igor` 是空壳，需从 GitHub 安装）。
+* `igor2` 二进制波文件读取器：https://github.com/AFM-analysis/igor2。
 * Whitehouse DJ. *Surfaces and Their Measurement.* Hermes Penton; 2002.（粗糙度参数定义与仪器）

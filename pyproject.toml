@@ -16,6 +16,7 @@ dependencies = [
     "matplotlib>=3.7",
     "pandas>=2.0",
     "openpyxl>=3.1",
+    "xlrd>=2.0.1",
     "statsmodels>=0.14",
     "tifffile>=2023.0",
 ]
@@ -23,16 +24,18 @@ dependencies = [
 [project.optional-dependencies]
 image = ["opencv-python>=4.8", "Pillow>=10.0"]
 r = ["rpy2>=3.5"]
-# .ibw (Bruker AFM) direct read: the real igor package lives on GitHub (the PyPI
-# "igor" package is an empty shell - do not install it).
-surf = ["igor @ git+https://github.com/wking/igor"]
+# Maintained binary wave reader, compatible with current NumPy.
+surf = ["igor2>=0.5.13,<0.6"]
+test = ["pytest>=7", "igor2>=0.5.13,<0.6", "Pillow>=10.0", "python-docx>=1.1"]
 # Everything needed to reproduce the release builds locally:
 #   pip install -e ".[build]"
 #   python scripts/fetch_imagej.py
 #   pyinstaller labtoolbox.spec --noconfirm
 build = [
     "pyinstaller>=6.0",
-    "igor @ git+https://github.com/wking/igor",
+    "igor2>=0.5.13,<0.6",
+    "opencv-python>=4.8",
+    "Pillow>=10.0",
 ]
 
 [project.scripts]
@@ -62,6 +65,7 @@ packages = ["labtoolbox",
 "*" = ["*.json", "*.yaml", "*.yml", "*.csv"]
 
 [tool.setuptools.data-files]
+"share/labtoolbox/imagej" = ["scripts/imagej/count_livedead.ijm"]
 "examples" = ["examples/example_growth_curve.xlsx",
               "examples/example_livedead.xlsx",
               "examples/README.md",
