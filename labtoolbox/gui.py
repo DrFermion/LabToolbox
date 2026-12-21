@@ -268,6 +268,7 @@ class LabToolboxApp:
         self._build_semtexture_tab()
         self._build_schematic_tab()
         self._build_naming_tab()
+        self._build_livedead_visualizer_tab()
 
     def _build_growth_tab(self):
         tab = ttk.Frame(self.notebook)
@@ -734,6 +735,109 @@ class LabToolboxApp:
                            command=self._nm_run_counter)
         b_cnt.pack(side="left")
         self._widgets.append((b_cnt, "🚀 用映射运行 LIVE/DEAD 计数"))
+
+    def _build_livedead_visualizer_tab(self):
+        """LIVE/DEAD 计数可视化大屏: 逐视野扫描动画 (回放 HTML) 或 实时 (本地服务)."""
+        tab = ttk.Frame(self.notebook)
+        self.notebook.add(tab, text=tr("🎬 计数大屏", self.lang))
+        self._notebook_tabs.append((tab, "🎬 计数大屏"))
+        inner = ttk.LabelFrame(tab, text=tr("LIVE/DEAD 计数可视化大屏 (回放 build / 实时 live)", self.lang))
+        inner.pack(fill="both", expand=True, padx=10, pady=10)
+        self._widgets.append((inner, "LIVE/DEAD 计数可视化大屏 (回放 build / 实时 live)"))
+
+        self.viz_folder = tk.StringVar()
+        self._folder_row(inner, "图像文件夹 (repeat)", self.viz_folder)
+        self.viz_counts = tk.StringVar()
+        self._file_row(inner, "计数值 CSV (可选)", self.viz_counts, [("CSV", "*.csv")])
+        self.viz_summary = tk.StringVar()
+        self._file_row(inner, "汇总 CSV (可选)", self.viz_summary, [("CSV", "*.csv")])
+        self.viz_cg = tk.StringVar()
+        self._file_row(inner, "峰坐标CSV-g (可选)", self.viz_cg, [("CSV", "*.csv")])
+        self.viz_cr = tk.StringVar()
+        self._file_row(inner, "峰坐标CSV-r (可选)", self.viz_cr, [("CSV", "*.csv")])
+
+        self.viz_sub = tk.StringVar()
+        srow = ttk.Frame(inner)
+        srow.pack(fill="x", pady=4)
+        slbl = ttk.Label(srow, text=tr("副标题 (可选)", self.lang), width=18)
+        slbl.pack(side="left")
+        self._widgets.append((slbl, "副标题 (可选)"))
+        ttk.Entry(srow, textvariable=self.viz_sub).pack(side="left", fill="x", expand=True, padx=4)
+
+        self.viz_out = tk.StringVar(value=os.path.join("output", "livedead_visualizer"))
+        self._output_row(inner, self.viz_out)
+
+        brow = ttk.Frame(inner)
+        brow.pack(fill="x", pady=6)
+        b_build = ttk.Button(brow, text=tr("🚀 生成大屏 (回放)", self.lang), command=self._viz_build)
+        b_build.pack(side="left", padx=(0, 8))
+        self._widgets.append((b_build, "🚀 生成大屏 (回放)"))
+        b_live = ttk.Button(brow, text=tr("🟢 实时大屏 (live)", self.lang), command=self._viz_live)
+        b_live.pack(side="left")
+        self._widgets.append((b_live, "🟢 实时大屏 (live)"))
+
+        self.viz_status = tk.StringVar(value="")
+        tb = ttk.Label(inner, textvariable=self.viz_status, foreground="#a6adc8", wraplength=650,
+                       justify="left")
+        tb.pack(fill="x", pady=2)
+
+    def _viz_kwargs(self):
+        return dict(repdir=self.viz_folder.get().strip(),
+                    counts_csv=self.viz_counts.get().strip() or None,
+                    summary_csv=self.viz_summary.get().strip() or None,
+                    coords_g=self.viz_cg.get().strip() or None,
+                    coords_r=self.viz_cr.get().strip() or None,
+                    subtitle=self.viz_sub.get().strip() or "")
+
+    def _viz_build(self):
+        kw = self._viz_kwargs()
+        if not kw["repdir"]:
+            messagebox.showwarning(tr("提示", self.lang), tr("请先选择图像文件夹 (repeat)", self.lang))
+            return
+        out = self.viz_out.get().strip() or os.path.join("output", "livedead_visualizer")
+        self.viz_status.set(tr("⏳ 生成大屏中...", self.lang))
+
+        def worker():
+            from labtoolbox.livedead_visualizer import build_replay
+            try:
+                res = build_replay(out=out, **kw)
+                self.root.after(0, lambda: self.viz_status.set(
+                    f"✅ {tr('大屏已生成: ', self.lang)}{res['index_html']} ({res['html_bytes'] / 1e6:.2f} MB)"))
+            except Exception as e:  # noqa: BLE001
+                m = str(e) or e.__class__.__name__
+                self.root.after(0, lambda: self.viz_status.set("❌ " + m))
+                self.root.after(0, lambda: messagebox.showerror(tr("错误", self.lang), m))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _viz_live(self):
+        kw = self._viz_kwargs()
+        if not kw["repdir"]:
+            messagebox.showwarning(tr("提示", self.lang), tr("请先选择图像文件夹 (repeat)", self.lang))
+            return
+        self.viz_status.set(tr("⏳ 启动实时服务...", self.lang))
+
+        def worker():
+            from labtoolbox.livedead_visualizer import LiveSession
+            try:
+                sess = LiveSession(kw["repdir"], counts_csv=kw["counts_csv"],
+                                   summary_csv=kw["summary_csv"], coords_g=kw["coords_g"],
+                                   coords_r=kw["coords_r"], subtitle=kw["subtitle"]).start()
+                url = sess.url
+                self.root.after(0, lambda: self.viz_status.set(
+                    f"🟢 {tr('实时大屏: ', self.lang)}{url} {tr('(算完会显示 RUN COMPLETE)', self.lang)}"))
+                try:
+                    import webbrowser
+                    webbrowser.open(url)
+                except Exception:  # noqa: BLE001
+                    pass
+                sess.wait()
+                self.root.after(0, lambda: self.viz_status.set(
+                    f"✅ {tr('实时一轮完成', self.lang)} ({sess.total_ms} ms) — {url} {tr('仍在服务', self.lang)}"))
+            except Exception as e:  # noqa: BLE001
+                m = str(e) or e.__class__.__name__
+                self.root.after(0, lambda: self.viz_status.set("❌ " + m))
+                self.root.after(0, lambda: messagebox.showerror(tr("错误", self.lang), m))
+        threading.Thread(target=worker, daemon=True).start()
 
     def _nm_cfg(self):
         return {"base_url": self.nm_base.get().strip(), "model": self.nm_model.get().strip(),

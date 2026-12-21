@@ -2,7 +2,7 @@
 
 > **Current source / 当前源码** — [Analysis contracts, changes and migration / 计算口径与迁移](../analysis-contracts.md).
 > This page also records historical behaviour. Where a baseline example differs, the migration notes apply. 本页保留历史基线；与当前实现不同处以迁移说明为准。
-> Ten commands / 十个子命令：`python -m labtoolbox --help` (includes `naming` / 含命名解析)。
+> Eleven commands / 十一个子命令：`python -m labtoolbox --help` (includes `naming` and `livedead-visualizer` / 含命名解析与计数大屏)。
 
 > [← Documentation home](../README.md) · [English](#english) · [中文](#中文)
 
@@ -27,6 +27,7 @@ The docs are written for a reader who wants to *reproduce the analysis and under
 | [`xdlvo`](xdlvo.md) | XDLVO bacterial adhesion: SFE → ΔG_ADH → U(h) barrier/minima; SEI on topography | XDLVO 细菌黏附预测（含 SEI 形貌扩展） | three contact angles (+ ζ, I, radius) → ΔG table + energy-curve PNG |
 | [`livedead`](livedead.md) | LIVE/DEAD viability statistics + two-way ANOVA | LIVE/DEAD 存活率统计 + 双因素 ANOVA | Excel/CSV `live, dead, group, time` → summary/ANOVA CSV + bar chart |
 | [`livedead_cellcounter`](livedead_cellcounter.md) | Automated LIVE/DEAD micrograph counting (repeat/time/area tree) with ImageJ or OpenCV engine | LIVE/DEAD 荧光图自动计数（ImageJ/OpenCV 引擎） | fluorescence image tree → raw/summary/ANOVA CSVs + stacked bar chart |
+| [`livedead_visualizer`](livedead_visualizer.md) | Counting "big screen": per-field scan animation (single-file HTML replay) or real-time processing streamed over SSE | 计数大屏：逐视野扫描动画（回放）/ 实时处理推送 | repeat folder (+ counts / peak-coord CSVs) → `index.html` or localhost page |
 
 ### Entry points (integration state)
 
@@ -43,6 +44,7 @@ All nine modules are reachable from both the GUI and the unified CLI; the Python
 | [`xdlvo`](xdlvo.md) | `labtoolbox xdlvo --angles '{…}'` | 🧫 XDLVO |
 | [`livedead`](livedead.md) | `labtoolbox livedead --file …` | 🦠 LIVE/DEAD |
 | [`livedead_cellcounter`](livedead_cellcounter.md) | `labtoolbox livedead-cellcounter FOLDER` | 🔬 LIVE/DEAD Cell Count |
+| [`livedead_visualizer`](livedead_visualizer.md) | `labtoolbox livedead-visualizer --repdir … [--live]` | 🎬 Count Visualizer |
 
 ### How the modules fit together
 
@@ -99,6 +101,7 @@ A new module page should keep the same section order (`Purpose → Inputs → Ou
 | [`xdlvo`](xdlvo.md) | XDLVO 细菌黏附：SFE → ΔG_ADH → U(h) 势垒/势阱；形貌 SEI 扩展 | XDLVO adhesion prediction incl. SEI topography | 三个接触角（+ ζ、I、半径）→ ΔG 表 + 能量曲线 PNG |
 | [`livedead`](livedead.md) | LIVE/DEAD 存活率统计 + 双因素 ANOVA | LIVE/DEAD viability statistics + two-way ANOVA | Excel/CSV `live, dead, group, time` → 汇总/ANOVA CSV + 柱状图 |
 | [`livedead_cellcounter`](livedead_cellcounter.md) | LIVE/DEAD 荧光图自动计数（重复/时间/区域树；ImageJ 或 OpenCV 引擎） | Automated LIVE/DEAD counting with ImageJ/OpenCV engines | 荧光图树 → 原始/汇总/ANOVA CSV + 堆叠柱状图 |
+| [`livedead_visualizer`](livedead_visualizer.md) | 计数大屏：逐视野扫描动画（单文件 HTML 回放）/ 实时模式（本地服务逐视野真算 + SSE 推送） | Counting big screen: scan animation replay or real-time SSE stream | repeat 目录（+ 计数/峰坐标 CSV）→ `index.html` 或 localhost 页面 |
 
 ### 入口（集成状态）
 
@@ -115,6 +118,7 @@ A new module page should keep the same section order (`Purpose → Inputs → Ou
 | [`xdlvo`](xdlvo.md) | `labtoolbox xdlvo --angles '{…}'` | 🧫 XDLVO |
 | [`livedead`](livedead.md) | `labtoolbox livedead --file …` | 🦠 LIVE/DEAD |
 | [`livedead_cellcounter`](livedead_cellcounter.md) | `labtoolbox livedead-cellcounter FOLDER` | 🔬 LIVE/DEAD 细胞计数 |
+| [`livedead_visualizer`](livedead_visualizer.md) | `labtoolbox livedead-visualizer --repdir … [--live]` | 🎬 计数大屏 |
 
 ### 模块之间的关系
 

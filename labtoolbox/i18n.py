@@ -138,6 +138,26 @@ TRANSLATIONS = {
     "映射表已保存: ": "Plan CSV saved: ",
     "AI 设置已保存: ": "AI settings saved: ",
     "运行 LIVE/DEAD 计数 (imagej)": "running LIVE/DEAD count (ImageJ)",
+    # ---- LIVE/DEAD counting visualizer tab ----
+    "🎬 计数大屏": "🎬 Count Visualizer",
+    "LIVE/DEAD 计数可视化大屏 (回放 build / 实时 live)":
+        "LIVE/DEAD counting visualizer (replay build / live)",
+    "图像文件夹 (repeat)": "Image folder (repeat)",
+    "计数值 CSV (可选)": "Counts CSV (optional)",
+    "汇总 CSV (可选)": "Summary CSV (optional)",
+    "峰坐标CSV-g (可选)": "Peak-coord CSV g (optional)",
+    "峰坐标CSV-r (可选)": "Peak-coord CSV r (optional)",
+    "副标题 (可选)": "Subtitle (optional)",
+    "🚀 生成大屏 (回放)": "🚀 Build visualizer (replay)",
+    "🟢 实时大屏 (live)": "🟢 Live visualizer (live)",
+    "请先选择图像文件夹 (repeat)": "Pick the image folder (repeat) first",
+    "⏳ 生成大屏中...": "⏳ Building visualizer...",
+    "大屏已生成: ": "Visualizer written: ",
+    "⏳ 启动实时服务...": "⏳ Starting live server...",
+    "实时大屏: ": "Live visualizer: ",
+    "(算完会显示 RUN COMPLETE)": "(shows RUN COMPLETE when done)",
+    "实时一轮完成": "Live run finished",
+    "仍在服务": "server still up",
 }
 
 

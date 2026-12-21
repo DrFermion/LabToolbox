@@ -170,6 +170,30 @@ def cmd_livedead_cellcounter(args):
     return 0
 
 
+def cmd_livedead_visualizer(args):
+    """LIVE/DEAD 计数可视化大屏: 回放 build (单文件 HTML) / --live 实时 (本地服务 + SSE)."""
+    from .livedead_visualizer import build_replay, live_run
+    common = dict(repdir=args.repdir, counts_csv=args.counts_csv, summary_csv=args.summary_csv,
+                  coords_g=args.coords_g, coords_r=args.coords_r, acq_csv=args.acq_csv,
+                  minpx=args.minpx, maxpx=args.maxpx, bg_offset=args.bg_offset,
+                  prominence=args.prominence, img_scale=args.img_scale, gamma=args.gamma,
+                  area_um2=args.area_um2, px_per_um=args.px_per_um,
+                  title=args.title or "", subtitle=args.subtitle or "", notes=args.notes or "")
+    if args.live:
+        return live_run(port=args.port, pace=args.pace, open_browser=not args.no_browser, **common)
+
+    def prog(i, n, msg):
+        print(f"[{i}/{n}] {msg}", flush=True)
+
+    res = build_replay(out=args.out, progress=prog, **common)
+    print(f"✅ LIVE/DEAD 计数大屏已生成: {res['index_html']} ({res['html_bytes'] / 1e6:.2f} MB)")
+    print(f"   {res['n_fields']} fields · live {res['total_live']} · dead {res['total_dead']} · "
+          f"pooled viability {res['viability']:.1f} %")
+    print(f"   data.json: {res['data_json']}")
+    print(f"   README:    {res['readme']}")
+    return 0
+
+
 def cmd_contact_angle(args):
     from .contact_angle import run as ca_run
     result = ca_run(args.theta1, args.theta2, args.liquid1, args.liquid2)
@@ -221,6 +245,8 @@ COMMANDS = {
     "schematic": (cmd_schematic, "细菌-织构接触示意图 (AFM 流程末端: 3D 黏附图 + 接触几何)"),
     "livedead-cellcounter": (cmd_livedead_cellcounter,
                              "LIVE/DEAD 荧光图像细胞计数 (repeat/time/area, 默认 ImageJ 引擎)"),
+    "livedead-visualizer": (cmd_livedead_visualizer,
+                            "LIVE/DEAD 计数可视化大屏 (逐视野回放 build / 实时 --live)"),
     "naming": (cmd_naming,
                "命名助手: 目录/文件名 → 结构化字段预览 (规则优先, 可选 API/本地模型兜底)"),
 }
@@ -311,6 +337,43 @@ def build_parser():
                    metavar="REPEAT", help="跳过无效 repeat, 如 repeat2 (可写多个)")
     p.add_argument("--qc-dir", default=None, dest="qc_dir",
                    help="QC 圈图输出目录 (仅 imagej 引擎: 每张图存 <stem>_qc.png)")
+
+    p = sub.add_parser("livedead-visualizer", help=COMMANDS["livedead-visualizer"][1])
+    p.add_argument("--repdir", required=True,
+                   help="repeat 文件夹 (含 3h/g1.tif, 3h/r1.tif 这类时间子目录)")
+    p.add_argument("--counts-csv", default=None, dest="counts_csv",
+                   help="livedead_raw_counts.csv (给了就逐视野核对 live/dead)")
+    p.add_argument("--summary-csv", default=None, dest="summary_csv",
+                   help="livedead_summary.csv (缺省按视野重算 mean/SD/viability)")
+    p.add_argument("--coords-g", default=None, dest="coords_g",
+                   help="ImageJ Find Maxima 峰坐标 CSV (绿通道; 缺省自动跑 ImageJ 宏)")
+    p.add_argument("--coords-r", default=None, dest="coords_r",
+                   help="ImageJ Find Maxima 峰坐标 CSV (红通道)")
+    p.add_argument("--acq-csv", default=None, dest="acq_csv",
+                   help="acquisition_qc.csv (每视野曝光时间, 可选)")
+    p.add_argument("--out", default="output/livedead_visualizer", help="build 输出目录")
+    p.add_argument("--live", action="store_true",
+                   help="实时模式: 逐视野真算并推给浏览器 (本地 HTTP + SSE; 不起浏览器加 --no-browser)")
+    p.add_argument("--port", type=int, default=0, help="live 监听端口 (0 = 自动挑空闲)")
+    p.add_argument("--pace", type=float, default=0.8,
+                   help="live: 每视野最短展示秒数 (0 = 全速; 计算耗时不改)")
+    p.add_argument("--no-browser", action="store_true", dest="no_browser",
+                   help="live: 不自动打开浏览器")
+    p.add_argument("--title", default="")
+    p.add_argument("--subtitle", default="", help="副标题 (默认 = repeat 文件夹名)")
+    p.add_argument("--notes", default="", help="汇总表脚注 (如 单 coupon 说明)")
+    p.add_argument("--img-scale", type=float, default=0.75, dest="img_scale",
+                   help="内嵌显示图相对原图的比例 (默认 0.75)")
+    p.add_argument("--gamma", type=float, default=0.60)
+    p.add_argument("--minpx", type=int, default=3, help="最小对象面积 px (默认 3)")
+    p.add_argument("--maxpx", type=int, default=500, help="区域计数上限 px (默认 500; 超过改数 Find Maxima 峰)")
+    p.add_argument("--bg-offset", type=int, default=40, dest="bg_offset",
+                   help="阈值 = 众数 + bg_offset (默认 40)")
+    p.add_argument("--prominence", type=float, default=40.0, help="Find Maxima prominence (默认 40)")
+    p.add_argument("--area-um2", type=float, default=46946.10, dest="area_um2",
+                   help="40X 视野面积 µm² (默认 46946.10)")
+    p.add_argument("--px-per-um", type=float, default=5.4, dest="px_per_um",
+                   help="像素/µm (默认 5.4 = 0.185 µm/px)")
 
     p = sub.add_parser("surfmetrics", help=COMMANDS["surfmetrics"][1])
     inputs = p.add_mutually_exclusive_group(required=True)

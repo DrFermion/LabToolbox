@@ -124,6 +124,7 @@ labtoolbox --help                 # 或命令行
 | `xdlvo` | XDLVO 理论细菌粘附预测 (接触角 → 表面能 → ΔG) | numpy, scipy |
 | `livedead` | LIVE/DEAD 荧光统计 (存活率, 双因素 ANOVA) | pandas, statsmodels, openpyxl |
 | `livedead_cellcounter` | LIVE/DEAD 荧光图像细胞计数 (repeat/时间/区域, 汇总+ANOVA) | numpy, opencv, Pillow |
+| `livedead_visualizer` | **计数大屏**: LIVE/DEAD 逐视野扫描动画 (单文件 HTML) + 实时模式 (本地服务逐视野真算推送) | numpy, scipy, tifffile, Pillow, (opencv 画连片轮廓) |
 | `contact_angle` | 接触角/表面自由能计算 (OWRK 等) | numpy, scipy |
 | `surfmetrics` | AFM/SEM 高度图 → 3D 图 + 粗糙度 (Sa/Sq/Sz) + 表面积 (Sdr) | numpy, scipy, tifffile, igor2* |
 | `contact_schematic` | **AFM 流程末端**: 实测几何 (周期/纹深/尖峰间距/柱高) → 细菌黏附 3D 示意图 + 接触几何图 | numpy, scipy, matplotlib, igor2* |
@@ -152,6 +153,8 @@ labtoolbox sem-texture --folder data/sem_images/ --output 结果目录   # 织�
 labtoolbox xdlvo --angles '{"theta_diiodo":48.2,"theta_water":72.3,"theta_form":60.0}'
 labtoolbox livedead --file data/livedead.xlsx
 labtoolbox livedead-cellcounter examples/livedead_counter_demo --output 结果目录   # LIVE/DEAD 图像计数 (默认 ImageJ)
+labtoolbox livedead-visualizer --repdir "repeat 1" --counts-csv livedead_raw_counts.csv --out 结果目录  # 计数大屏 (回放 HTML)
+labtoolbox livedead-visualizer --repdir "repeat 1" --live --pace 0.8   # 计数大屏 (实时: 逐视野真算 + 浏览器)
 labtoolbox contact-angle --theta1 72.3 --theta2 48.2
 labtoolbox surfmetrics --folder "AFM 数据目录" --output 结果目录   # 批量: .ibw 直读, 自动校准
 # 通道默认自动选 ZSR (ZSensor Retrace, 表面粗糙度分析要求); 旧口径用 --channel height
@@ -165,7 +168,7 @@ labtoolbox schematic --input "AFM 数据目录" --out 结果目录 --label "515 
 ```
 🧪 实验室工具箱 LabToolbox
 ┌──────────────────────────────────────────────┐
-│ [📈 生长曲线] [🔬 LIPSS/DLOA] [🧫 XDLVO] [🦠 LIVE/DEAD] [💧 接触角] [🔬 细胞计数] [🏔️ 表面形貌] [🧭 织构一致性] [📐 接触示意] [🧠 命名解析] │
+│ [📈 生长曲线] [🔬 LIPSS/DLOA] [🧫 XDLVO] [🦠 LIVE/DEAD] [💧 接触角] [🔬 细胞计数] [🏔️ 表面形貌] [🧭 织构一致性] [📐 接触示意] [🧠 命名解析] [🎬 计数大屏] │
 │                                                                      │
 │  每个标签页 = 一个模块的配置面板                                     │
 │  (选文件/填参数 → 点"运行" → 结果自动输出)                          │
@@ -173,7 +176,7 @@ labtoolbox schematic --input "AFM 数据目录" --out 结果目录 --label "515 
 ```
 
 - 启动: `python -m labtoolbox.gui`
-- 10 个独立标签页（含接触几何示意图、织构一致性与命名解析）, 参数可视化填写
+- 11 个独立标签页（含接触几何示意图、织构一致性、命名解析与计数大屏）, 参数可视化填写
 - 分析结果自动保存到输出目录, 完成弹窗提示
 
 ## 🧩 模块化设计 (为扩展而生)
@@ -186,6 +189,7 @@ labtoolbox/
 ├── xdlvo/           # XDLVO
 ├── livedead/        # LIVE/DEAD
 ├── livedead_cellcounter/  # LIVE/DEAD 荧光图像细胞计数
+├── livedead_visualizer/   # LIVE/DEAD 计数可视化大屏 (回放 + 实时)
 ├── contact_angle/   # 接触角/表面能
 ├── cli.py           # 统一命令行入口
 └── __init__.py

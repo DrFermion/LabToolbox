@@ -59,13 +59,16 @@ packages = ["labtoolbox",
             "labtoolbox.contact_schematic",
             "labtoolbox.semtexture",
             "labtoolbox.surfmetrics",
-            "labtoolbox.naming"]
+            "labtoolbox.naming",
+            "labtoolbox.livedead_visualizer"]
 
 [tool.setuptools.package-data]
 "*" = ["*.json", "*.yaml", "*.yml", "*.csv"]
+"labtoolbox.livedead_visualizer" = ["*.html"]
 
 [tool.setuptools.data-files]
-"share/labtoolbox/imagej" = ["scripts/imagej/count_livedead.ijm"]
+"share/labtoolbox/imagej" = ["scripts/imagej/count_livedead.ijm",
+                             "scripts/imagej/livedead_maxima_coords.ijm"]
 "examples" = ["examples/example_growth_curve.xlsx",
               "examples/example_livedead.xlsx",
               "examples/README.md",

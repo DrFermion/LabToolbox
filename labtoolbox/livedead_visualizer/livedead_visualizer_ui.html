@@ -1,0 +1,1167 @@
+<!doctype html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="google" content="notranslate"/>
+<title>LIVE / DEAD — Viability Count</title>
+<style>
+:root{
+  --bg:#04070c;
+  --line:rgba(120,170,220,.14);
+  --line-2:rgba(120,170,220,.30);
+  --txt:#e9f1f9;
+  --muted:#93a8bc;
+  --dim:#6c8195;
+  --cyan:#5bd7ff;
+  --live:#3dffa2;
+  --dead:#ff4d6e;
+  --mono:"Cascadia Mono","JetBrains Mono","Cascadia Code",Consolas,ui-monospace,monospace;
+  --sans:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;color:var(--txt);font-family:var(--sans);background-color:var(--bg);
+  background-image:
+    radial-gradient(1200px 560px at 10% -12%, rgba(40,120,205,.15), transparent 62%),
+    radial-gradient(1000px 560px at 108% 112%, rgba(0,230,160,.055), transparent 62%);
+  overflow:hidden;-webkit-font-smoothing:antialiased;
+}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:linear-gradient(rgba(120,170,220,.028) 1px,transparent 1px),linear-gradient(90deg,rgba(120,170,220,.028) 1px,transparent 1px);
+  background-size:46px 46px;}
+
+#app{
+  position:relative;z-index:1;height:100vh;max-width:1900px;margin:0 auto;padding:0 18px 12px;
+  display:grid;gap:12px 14px;
+  grid-template-columns:clamp(240px,20vw,330px) minmax(0,1fr) clamp(240px,20vw,330px);
+  grid-template-rows:auto minmax(0,1fr) auto auto;
+  grid-template-areas:"top top top" "left view right" "chart chart chart" "ctrl ctrl ctrl";
+}
+
+/* ---------- top bar ---------- */
+.topbar{grid-area:top;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 2px 1px;}
+.brand{display:flex;align-items:center;gap:12px;min-width:0;}
+.brand-mark{width:36px;height:36px;flex:none;filter:drop-shadow(0 0 12px rgba(91,215,255,.25));}
+.brand-txt{min-width:0;}
+.brand-title{font-size:12.5px;font-weight:600;letter-spacing:.22em;white-space:nowrap;color:var(--txt);}
+.brand-title .g{color:var(--live);font-style:normal;}
+.brand-title .r{color:var(--dead);font-style:normal;}
+.brand-title .sl{color:var(--dim);margin:0 6px;}
+.brand-title .md{color:var(--dim);margin:0 9px;}
+.brand-sub{margin-top:4px;font-size:11.5px;color:var(--muted);letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.topright{display:flex;align-items:center;gap:8px;flex:none;}
+.pill{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 14px;border-radius:999px;
+  border:1px solid var(--line);background:rgba(10,18,28,.7);font-size:10.5px;letter-spacing:.16em;color:var(--muted);white-space:nowrap;font-family:var(--mono);}
+.pill .led{width:7px;height:7px;border-radius:50%;background:var(--live);box-shadow:0 0 10px var(--live);animation:pulse 1.7s ease-in-out infinite;}
+.pill.paused .led{background:#ffcf5c;box-shadow:0 0 10px #ffcf5c;animation:none;}
+.pill.done .led{background:var(--cyan);box-shadow:0 0 10px var(--cyan);animation:none;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.icon-btn{width:30px;height:30px;border-radius:9px;border:1px solid var(--line);background:rgba(10,18,28,.7);color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;}
+.icon-btn:hover{color:var(--txt);border-color:var(--line-2);}
+.icon-btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
+
+/* ---------- viewport column ---------- */
+.view-col{grid-area:view;min-width:0;min-height:0;display:flex;flex-direction:column;}
+.vp-wrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;}
+.vp{position:relative;background:#000;border-radius:16px;overflow:hidden;
+  box-shadow:0 0 0 1px rgba(120,170,220,.26),0 30px 80px -30px rgba(0,0,0,.85),0 0 130px -50px rgba(70,160,255,.3);}
+.vp::before{content:"";position:absolute;left:0;right:0;top:0;height:110px;z-index:2;pointer-events:none;
+  background:linear-gradient(180deg,rgba(2,5,9,.86),rgba(2,5,9,0));}
+.vp::after{content:"";position:absolute;left:0;right:0;bottom:0;height:104px;z-index:2;pointer-events:none;
+  background:linear-gradient(0deg,rgba(2,5,9,.86),rgba(2,5,9,0));}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;}
+
+.hud{position:absolute;z-index:3;pointer-events:none;display:flex;flex-direction:column;gap:5px;}
+.hud-tl{top:16px;left:18px;}
+.hud-tr{top:16px;right:18px;align-items:flex-end;}
+.hud-bl{bottom:16px;left:18px;}
+.hud-br{bottom:16px;right:18px;align-items:flex-end;}
+.hud-big{display:flex;align-items:baseline;gap:8px;font-size:clamp(16px,1.45vw,21px);font-weight:600;letter-spacing:.06em;text-shadow:0 1px 8px rgba(0,0,0,.92);}
+.hud-big .sep{color:var(--dim);}
+.hud-big b{font-family:var(--mono);font-weight:600;}
+.hud-big .dim{color:var(--muted);font-weight:500;}
+.hud-chan{display:inline-flex;align-items:center;gap:7px;font-size:10.5px;letter-spacing:.16em;color:var(--muted);text-shadow:0 1px 6px rgba(0,0,0,.92);}
+.hud-chan i{width:7px;height:7px;border-radius:50%;flex:none;}
+.hud-chan[data-mode="live"] i{background:var(--live);box-shadow:0 0 10px var(--live);}
+.hud-chan[data-mode="live"] span{color:var(--live);}
+.hud-chan[data-mode="dead"] i{background:var(--dead);box-shadow:0 0 10px var(--dead);}
+.hud-chan[data-mode="dead"] span{color:var(--dead);}
+.hud-chan[data-mode="merge"] i{background:linear-gradient(90deg,var(--live),var(--dead));}
+.hud-chan[data-mode="merge"] span{color:var(--cyan);}
+.hud-meta{font-size:11.5px;letter-spacing:.07em;color:var(--txt);opacity:.9;text-shadow:0 1px 6px rgba(0,0,0,.92);font-family:var(--mono);}
+.hud-meta.dim{color:var(--muted);opacity:.95;}
+.hud-meta b{font-weight:600;color:var(--txt);}
+
+.scalebar{display:flex;flex-direction:column;align-items:flex-end;gap:4px;}
+.scalebar i{display:block;height:7px;width:120px;border-left:1.5px solid #dfeaf5;border-right:1.5px solid #dfeaf5;border-bottom:2px solid #dfeaf5;opacity:.9;}
+.scalebar span{font-size:10.5px;letter-spacing:.08em;color:var(--muted);font-family:var(--mono);text-shadow:0 1px 6px rgba(0,0,0,.92);}
+
+.fieldchip{position:absolute;z-index:4;left:50%;bottom:19px;transform:translate(-50%,8px);padding:8px 18px;border-radius:999px;
+  background:rgba(5,10,16,.7);border:1px solid rgba(120,170,220,.32);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  font-size:11.5px;letter-spacing:.13em;color:var(--txt);white-space:nowrap;opacity:0;transition:opacity .35s,transform .35s;pointer-events:none;}
+.fieldchip.show{opacity:1;transform:translate(-50%,0);}
+.fieldchip b{font-family:var(--mono);font-weight:600;}
+.fieldchip .g{color:var(--live);}
+.fieldchip .r{color:var(--dead);}
+.fieldchip .stage{color:var(--cyan);}
+.fieldchip .dim{color:var(--muted);}
+body.live .transport, body.live .seg, body.live #tglLoop, body.live .hints{display:none;}
+
+.legend{display:flex;flex-direction:column;gap:8px;font-size:11.5px;letter-spacing:.04em;color:var(--muted);}
+.legend span{display:inline-flex;align-items:center;gap:9px;white-space:nowrap;}
+.legend i{display:inline-block;flex:none;}
+.legend .lg-ring{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--cyan);}
+.legend .lg-dia{width:9px;height:9px;border:1.5px solid var(--cyan);transform:rotate(45deg);}
+.legend .lg-cl{width:20px;height:0;border-top:1.5px dashed rgba(120,170,220,.8);}
+.legend em{font-style:normal;color:var(--dim);}
+
+/* ---------- side columns ---------- */
+.side{display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0;overflow:auto;scrollbar-width:none;}
+.side::-webkit-scrollbar{display:none;}
+.side.left{grid-area:left;}
+.side.right{grid-area:right;}
+.card{position:relative;border:1px solid var(--line);border-radius:16px;
+  background:linear-gradient(180deg,rgba(14,24,37,.82),rgba(8,14,22,.86));
+  padding:13px 15px 12px;flex:none;}
+.card::before{content:"";position:absolute;left:12%;right:12%;top:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(130,205,255,.5),transparent);}
+.card-title{font-size:10.5px;letter-spacing:.18em;color:var(--muted);margin-bottom:8px;}
+
+.cnt-head{display:flex;align-items:center;gap:8px;font-size:10.5px;letter-spacing:.2em;color:var(--muted);}
+.cnt-head .dot{width:8px;height:8px;border-radius:50%;flex:none;}
+.cnt.live .dot{background:var(--live);box-shadow:0 0 12px var(--live);}
+.cnt.dead .dot{background:var(--dead);box-shadow:0 0 12px var(--dead);}
+.cnt-head em{font-style:normal;margin-left:auto;font-size:9px;letter-spacing:.12em;color:var(--dim);}
+.cnt-num{font-family:var(--mono);font-weight:600;font-size:clamp(38px,3.5vw,56px);line-height:1.03;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.cnt-num .plus{font-size:.34em;margin-left:10px;letter-spacing:0;vertical-align:.55em;padding:2px 10px 3px;border-radius:999px;border:1px solid transparent;}
+.cnt.live .cnt-num .plus{border-color:rgba(61,255,162,.45);background:rgba(61,255,162,.1);}
+.cnt.dead .cnt-num .plus{border-color:rgba(255,77,110,.45);background:rgba(255,77,110,.1);}
+.cnt.live .cnt-num{color:var(--live);text-shadow:0 0 28px rgba(61,255,162,.3);}
+.cnt.dead .cnt-num{color:var(--dead);text-shadow:0 0 28px rgba(255,77,110,.28);}
+.cnt-foot{margin-top:2px;font-size:11px;letter-spacing:.11em;color:var(--muted);opacity:.85;}
+.cnt-foot b{font-family:var(--mono);color:var(--muted);font-weight:600;letter-spacing:0;}
+.cnt-rule{height:1px;margin:10px 0 11px;background:linear-gradient(90deg,var(--line-2),transparent);}
+
+.via{padding:10px 14px 11px;display:flex;flex-direction:column;align-items:center;}
+.via-ring{position:relative;width:clamp(112px,10.5vw,150px);aspect-ratio:1;}
+.via-ring svg{width:100%;height:100%;transform:rotate(-90deg);display:block;}
+.via-ring circle{fill:none;stroke-width:6.5;transition:stroke-dasharray .5s ease,stroke-dashoffset .5s ease;}
+.via-ring .track{stroke:rgba(120,170,220,.12);}
+.via-ring .arc-l{stroke:var(--live);stroke-linecap:round;filter:drop-shadow(0 0 5px rgba(61,255,162,.55));}
+.via-ring .arc-d{stroke:var(--dead);stroke-linecap:round;filter:drop-shadow(0 0 5px rgba(255,77,110,.45));}
+.via-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.via-num{font-family:var(--mono);font-weight:600;font-size:clamp(21px,2.1vw,29px);}
+.via-lbl{margin-top:3px;font-size:9px;letter-spacing:.22em;color:var(--dim);}
+.via-foot{margin-top:8px;width:100%;display:flex;justify-content:space-between;font-size:10.5px;letter-spacing:.07em;color:var(--muted);opacity:.85;}
+.via-foot span:last-child{font-family:var(--mono);color:var(--muted);}
+.via-field{margin-top:6px;font-size:11px;letter-spacing:.09em;color:var(--dim);}
+.via-field b{font-family:var(--mono);color:var(--txt);font-weight:600;}
+
+.tp{padding:9px 0 8px;border-top:1px solid rgba(120,170,220,.08);cursor:pointer;}
+.tp:first-of-type{border-top:none;padding-top:2px;}
+.tp-head{display:flex;justify-content:space-between;align-items:baseline;}
+.tp-head b{font-size:12.5px;letter-spacing:.06em;font-weight:600;color:var(--txt);}
+.tp-head span{font-family:var(--mono);font-size:10.5px;color:var(--dim);}
+.tp-bar{height:4px;border-radius:2px;background:rgba(120,170,220,.1);margin:6px 0 5px;overflow:hidden;}
+.tp-bar i{display:block;height:100%;width:0;border-radius:2px;background:linear-gradient(90deg,rgba(61,255,162,.75),var(--cyan));}
+.tp-foot{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);letter-spacing:.05em;}
+.tp-foot em{font-style:normal;font-family:var(--mono);color:var(--muted);}
+.tp.active .tp-head b{color:var(--cyan);}
+.tp.active .tp-foot em{color:var(--txt);}
+
+.rule-text{font-size:11px;line-height:1.62;color:var(--muted);letter-spacing:.02em;}
+.hints{margin-top:auto;font-size:11px;line-height:1.7;color:var(--muted);opacity:.8;letter-spacing:.04em;padding:2px 5px 0;}
+
+/* ---------- chart ---------- */
+.chart-card{grid-area:chart;min-width:0;display:flex;flex-direction:column;}
+.chart-head{display:flex;align-items:baseline;gap:12px;padding:0 2px 4px;}
+.chart-title{font-size:11px;letter-spacing:.22em;color:var(--muted);}
+.chart-unit{font-size:11px;color:var(--dim);letter-spacing:.05em;}
+.chart-legend{margin-left:8px;display:flex;gap:14px;font-size:11px;color:var(--muted);letter-spacing:.06em;}
+.chart-legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px;}
+.chart-wrap{height:clamp(112px,15.5vh,176px);}
+#chartCv{width:100%;height:100%;display:block;cursor:pointer;}
+
+/* ---------- controls ---------- */
+.controls{grid-area:ctrl;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:0 2px;}
+.transport{display:flex;gap:6px;}
+.btn{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:rgba(13,23,35,.82);color:var(--muted);
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;}
+.btn:hover{color:var(--txt);border-color:var(--line-2);}
+.btn.primary{color:var(--cyan);border-color:rgba(91,215,255,.42);background:linear-gradient(180deg,rgba(91,215,255,.2),rgba(91,215,255,.05));}
+.btn svg{width:15px;height:15px;fill:currentColor;}
+.btn .ic-pause{display:none;}
+.btn.playing .ic-pause{display:block;}
+.btn.playing .ic-play{display:none;}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;height:34px;}
+.seg button{border:0;background:transparent;color:var(--dim);font-family:var(--mono);font-size:10.5px;padding:0 10px;cursor:pointer;}
+.seg button.on{background:rgba(91,215,255,.16);color:var(--cyan);}
+.tgl{height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:rgba(13,23,35,.82);color:var(--dim);
+  font-size:10px;letter-spacing:.14em;cursor:pointer;}
+.tgl.on{color:var(--cyan);border-color:rgba(91,215,255,.4);background:rgba(91,215,255,.1);}
+.ctrl-prog{margin-left:auto;display:flex;align-items:center;gap:10px;flex:1 1 180px;max-width:340px;}
+.ctrl-prog span{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;color:var(--muted);white-space:nowrap;}
+.pbar{flex:1;height:3px;border-radius:2px;background:rgba(120,170,220,.12);overflow:hidden;}
+.pbar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--cyan),var(--live));}
+
+/* ---------- summary modal ---------- */
+.summary{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(2,5,9,.72);
+  -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);opacity:0;pointer-events:none;transition:opacity .45s;}
+.summary.show{opacity:1;pointer-events:auto;}
+.sum-card{width:min(900px,93vw);border:1px solid rgba(120,170,220,.3);border-radius:20px;padding:26px 30px 22px;
+  background:linear-gradient(180deg,rgba(14,25,39,.97),rgba(7,12,19,.97));
+  box-shadow:0 40px 120px -30px rgba(0,0,0,.9),0 0 90px -40px rgba(70,170,255,.4);
+  transform:translateY(10px);transition:transform .45s;}
+.summary.show .sum-card{transform:translateY(0);}
+.sum-kicker{font-size:10.5px;letter-spacing:.3em;color:var(--cyan);}
+.sum-title{margin:8px 0 16px;font-size:19px;font-weight:600;letter-spacing:.02em;}
+table.sum-table{width:100%;border-collapse:collapse;font-size:12.5px;}
+.sum-table th{font-weight:500;font-size:9.5px;letter-spacing:.16em;color:var(--dim);text-align:right;padding:0 0 8px 10px;border-bottom:1px solid var(--line);}
+.sum-table th:first-child{text-align:left;padding-left:0;}
+.sum-table td{padding:10px 0 10px 10px;text-align:right;border-bottom:1px solid rgba(120,170,220,.08);
+  font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap;}
+.sum-table td:first-child{text-align:left;font-family:var(--sans);font-weight:600;letter-spacing:.04em;padding-left:0;}
+.sum-table td.via-c{color:var(--live);font-weight:600;}
+.sum-table tr.all td{border-bottom:0;font-weight:600;border-top:1px solid rgba(120,170,220,.3);}
+.sum-table tr.all td:first-child{color:var(--muted);}
+.sum-foot{margin-top:12px;font-size:11px;line-height:1.6;color:var(--dim);}
+.sum-actions{margin-top:14px;display:flex;justify-content:flex-end;}
+.sum-btn{height:34px;padding:0 18px;border-radius:10px;border:1px solid rgba(91,215,255,.45);background:rgba(91,215,255,.12);
+  color:var(--cyan);font-size:10.5px;letter-spacing:.18em;cursor:pointer;}
+.sum-btn:hover{background:rgba(91,215,255,.2);}
+
+@media (max-width: 1080px){
+  html,body{height:auto;}
+  body{overflow:auto;}
+  #app{height:auto;padding:0 10px 16px;grid-template-columns:1fr;grid-template-rows:none;
+       grid-template-areas:"top" "view" "left" "right" "chart" "ctrl";}
+  .brand-sub{white-space:normal;}
+  .vp-wrap{flex:none;}
+  .side{overflow:visible;}
+  .ctrl-prog{max-width:none;}
+  .hide-md{display:none;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="20" r="15" fill="none" stroke="rgba(120,170,220,.28)" stroke-width="1.4"/>
+        <path d="M20 5 A15 15 0 0 1 20 35" fill="none" stroke="#3dffa2" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M20 35 A15 15 0 0 1 20 5" fill="none" stroke="#ff4d6e" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="20" cy="20" r="3.1" fill="#5bd7ff"/>
+      </svg>
+      <div class="brand-txt">
+        <div class="brand-title"><em class="g">LIVE</em><span class="sl">/</span><em class="r">DEAD</em><span class="md">·</span>VIABILITY COUNT</div>
+        <div class="brand-sub" id="brandSub">&nbsp;</div>
+      </div>
+    </div>
+    <div class="topright">
+      <div class="pill state" id="statusPill"><span class="led"></span><span id="statusText">READY</span></div>
+      <div class="pill hide-md">×40 · 0.185 µm/px</div>
+      <button class="icon-btn" id="btnFull" title="Fullscreen (F)">
+        <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <aside class="side left">
+    <section class="card counts">
+      <div class="card-title" id="cntTitle">RUNNING TOTAL</div>
+      <div class="cnt live">
+        <div class="cnt-head"><i class="dot"></i><span>LIVE</span><em>SYTO 9</em></div>
+        <div class="cnt-num"><span id="numLive">0</span><span class="plus" id="plusLive"></span></div>
+        <div class="cnt-foot">this field <b id="flLive">0</b></div>
+      </div>
+      <div class="cnt-rule"></div>
+      <div class="cnt dead">
+        <div class="cnt-head"><i class="dot"></i><span>DEAD</span><em>PROPIDIUM IODIDE</em></div>
+        <div class="cnt-num"><span id="numDead">0</span><span class="plus" id="plusDead"></span></div>
+        <div class="cnt-foot">this field <b id="flDead">0</b></div>
+      </div>
+    </section>
+
+    <section class="card via">
+      <div class="via-ring">
+        <svg viewBox="0 0 132 132">
+          <circle class="track" cx="66" cy="66" r="54"/>
+          <circle class="arc-l" id="arcL" cx="66" cy="66" r="54"/>
+          <circle class="arc-d" id="arcD" cx="66" cy="66" r="54"/>
+        </svg>
+        <div class="via-center">
+          <div class="via-num" id="viaNum">—</div>
+          <div class="via-lbl">VIABILITY</div>
+        </div>
+      </div>
+      <div class="via-foot"><span>pooled · completed fields</span><span id="viaFrac">0 / 0</span></div>
+      <div class="via-field" id="viaField">this field —</div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">MARKERS</div>
+      <div class="legend">
+        <span><i class="lg-ring"></i>object · 3–500 px region</span>
+        <span><i class="lg-dia"></i>clump peak · Find Maxima (prom 40)</span>
+        <span><i class="lg-cl"></i>&gt;500 px region outline</span>
+        <span><em style="color:var(--dim)">ring colour = channel (green live · red dead)</em></span>
+      </div>
+    </section>
+  </aside>
+
+  <main class="view-col">
+    <div class="vp-wrap" id="vpWrap">
+      <div class="vp" id="vp">
+        <canvas id="cv"></canvas>
+        <div class="hud hud-tl">
+          <div class="hud-big"><span id="hudTp">3 h</span><span class="sep">·</span><span>FIELD <b id="hudField">01</b><span class="dim" id="hudFieldTotal"> / 05</span></span></div>
+          <div class="hud-chan" id="hudChan" data-mode="live"><i></i><span id="hudChanText">SYTO 9 — LIVE CHANNEL</span></div>
+        </div>
+        <div class="hud hud-tr">
+          <div class="hud-meta">EXP <b id="hudExp">—</b> s</div>
+          <div class="hud-meta dim">bg <b id="hudBg">0</b> · thr ≥ <b id="hudThr">40</b></div>
+        </div>
+        <div class="hud hud-br">
+          <div class="scalebar"><i id="scaleBar"></i><span>50 µm</span></div>
+        </div>
+        <div class="fieldchip" id="hudFieldChip"></div>
+      </div>
+    </div>
+  </main>
+
+  <aside class="side right">
+    <section class="card tps">
+      <div class="card-title">TIME POINTS</div>
+      <div id="tpList"></div>
+    </section>
+
+    <section class="card rule">
+      <div class="card-title">COUNT RULE</div>
+      <div class="rule-text" id="sideNote"></div>
+    </section>
+
+    <div class="hints">SPACE play/pause · ←/→ field · R replay · F fullscreen · 1–4 speed · M markers · C clumps</div>
+  </aside>
+
+  <section class="chart-card">
+    <div class="chart-head">
+      <span class="chart-title">PER-FIELD COUNTS</span>
+      <span class="chart-unit">objects per field · stacked live + dead</span>
+      <span class="chart-legend"><span><i style="background:#3dffa2"></i>live</span><span><i style="background:#ff4d6e"></i>dead</span></span>
+    </div>
+    <div class="chart-wrap"><canvas id="chartCv"></canvas></div>
+  </section>
+
+  <footer class="controls">
+    <div class="transport">
+      <button class="btn" id="btnPrev" title="Previous field (←)"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+      <button class="btn primary playing" id="btnPlay" title="Play / pause (Space)">
+        <svg class="ic-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        <svg class="ic-pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+      </button>
+      <button class="btn" id="btnNext" title="Next field (→)"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+      <button class="btn" id="btnRestart" title="Restart (R)"><svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg></button>
+    </div>
+    <div class="seg" id="speedSeg">
+      <button data-speed="0.5">0.5×</button><button data-speed="1" class="on">1×</button><button data-speed="2">2×</button><button data-speed="4">4×</button>
+    </div>
+    <div style="display:flex;gap:6px">
+      <button class="tgl on" id="tglMk" title="Show detection markers (M)">markers</button>
+      <button class="tgl on" id="tglCl" title="Show >500 px region outlines (C)">clumps</button>
+      <button class="tgl on" id="tglLoop" title="Loop after summary (L)">loop</button>
+    </div>
+    <div class="ctrl-prog">
+      <span id="fldCounter">OVERALL 01 / 16</span>
+      <div class="pbar"><i id="pbarFill"></i></div>
+    </div>
+  </footer>
+</div>
+
+<div class="summary" id="summary">
+  <div class="sum-card">
+    <div class="sum-kicker">RUN COMPLETE</div>
+    <div class="sum-title" id="sumTitle"></div>
+    <table class="sum-table">
+      <thead><tr>
+        <th>TIME</th><th>FIELDS</th><th>LIVE / FIELD</th><th>DEAD / FIELD</th><th>TOTAL / FIELD</th><th>VIABILITY %</th><th>DENSITY 10⁶ / cm²</th>
+      </tr></thead>
+      <tbody id="sumBody"></tbody>
+    </table>
+    <div class="sum-foot" id="sumFoot"></div>
+    <div class="sum-actions"><button class="sum-btn" id="btnReplay">↺ REPLAY</button></div>
+  </div>
+</div>
+
+<script>window.__VIZ_LIVE__ = false;</script>
+<script>
+const DATA = /*__DATA__*/ null;
+</script>
+<script>
+(function(){
+'use strict';
+var LIVE = (typeof window.__VIZ_LIVE__ !== 'undefined') && !!window.__VIZ_LIVE__;
+var VIZ_MODE = LIVE ? 'live' : 'replay';
+var M = null, F = [], TP = [];
+var W = 4, H = 3, ASPECT = 4 / 3, N = 0;
+var TAU = Math.PI * 2;
+var MONO = '"Cascadia Mono","JetBrains Mono",Consolas,ui-monospace,monospace';
+var SANS = '"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif';
+
+function $(id){ return document.getElementById(id); }
+function pad2(n){ return (n < 10 ? '0' : '') + n; }
+function fmt(n){ return Math.round(n).toLocaleString('en-US'); }
+
+var PL = [0], PD = [0], ALL_LIVE = 0, ALL_DEAD = 0;
+
+function sortMarkers(f){
+  f.mk_live.sort(function(a, b){ return a[1] - b[1]; });
+  f.mk_dead.sort(function(a, b){ return a[1] - b[1]; });
+}
+function rebuildSums(){
+  PL = [0]; PD = [0];
+  for (var i = 0; i < F.length; i++){ PL.push(PL[i] + (F[i].live || 0)); PD.push(PD[i] + (F[i].dead || 0)); }
+  ALL_LIVE = PL[PL.length - 1]; ALL_DEAD = PD[PD.length - 1];
+  for (var j = 0; j < TP.length; j++){
+    var tp = TP[j];
+    tp._cl = [0]; tp._cd = [0];
+    for (var k = 0; k < tp.count; k++){
+      var ff = F[tp.start + k] || { live: 0, dead: 0 };
+      tp._cl.push(tp._cl[k] + (ff.live || 0));
+      tp._cd.push(tp._cd[k] + (ff.dead || 0));
+    }
+    tp._key = null;
+  }
+  lastViaKey = '';
+}
+function loadData(D){
+  M = D.meta; F = D.fields; TP = D.timepoints;
+  W = M.img_w; H = M.img_h; ASPECT = W / H; N = F.length;
+  for (var i = 0; i < F.length; i++) sortMarkers(F[i]);
+  rebuildSums();
+}
+
+var S = { fi: 0, phase: 'live', pt: 0, done: false, doneT: 0, playing: true, speed: 1,
+          loop: true, showMarkers: true, showClumps: true };
+var DUR = { live: 1400, dead: 1000, merge: 850 };
+var HOLD_DONE = 9000, PING = 520;
+var LIVE_STATE = { stage: null, idx: 0, ms: 0, error: null };
+var LIVE_STAGE_LABELS = { read: 'READ TIFF', threshold: 'HISTOGRAM THRESHOLD',
+                          label: 'LABEL 8-CONNECTED', peaks: 'FIND MAXIMA PEAKS',
+                          encode: 'ENCODE DISPLAY', imagej: 'IMAGEJ FIND MAXIMA' };
+
+var IMGS = [];
+function preloadImages(){
+  IMGS = [];
+  for (var i = 0; i < N; i++){
+    var f = F[i];
+    var ig = new Image(); ig.src = f.img_g; f._ig = ig;
+    var ir = new Image(); ir.src = f.img_r; f._ir = ir;
+    IMGS.push(ig, ir);
+  }
+}
+
+// ---------- state helpers ----------
+function curField(){ return F[Math.min(S.fi, N - 1)]; }
+function curPhase(){ return S.done ? 'merge' : S.phase; }
+function countLe(arr, y){
+  var lo = 0, hi = arr.length;
+  while (lo < hi){ var m = (lo + hi) >> 1; if (arr[m][1] <= y) lo = m + 1; else hi = m; }
+  return lo;
+}
+function revealedNow(){
+  var f = curField();
+  if (S.done) return [f.live, f.dead];
+  if (S.phase === 'live') return [countLe(f.mk_live, S.pt * H), 0];
+  if (S.phase === 'dead') return [f.live, countLe(f.mk_dead, S.pt * H)];
+  return [f.live, f.dead];
+}
+function settled(){
+  // number of fields whose both channels are complete (ring / time points / completed bars)
+  if (S.done) return N;
+  return S.fi + (S.phase === 'merge' ? 1 : 0);
+}
+
+var appL = new Float32Array(0), appD = new Float32Array(0);
+function resetAppear(){
+  var f = curField();
+  appL = new Float32Array(f.mk_live.length);
+  appD = new Float32Array(f.mk_dead.length);
+}
+
+function hideSummary(){ $('summary').classList.remove('show'); }
+function onDone(){ buildSummary(); $('summary').classList.add('show'); }
+function restart(){
+  if (VIZ_MODE === 'live' && !S.done) return;
+  S.fi = 0; S.phase = 'live'; S.pt = 0; S.done = false; S.doneT = 0;
+  hideSummary(); resetAppear();
+}
+function prevField(){
+  if (VIZ_MODE === 'live' && !S.done) return;
+  if (S.done){ S.done = false; hideSummary(); S.fi = N - 1; }
+  else if (S.fi > 0){ S.fi--; }
+  S.phase = 'live'; S.pt = 0; resetAppear();
+}
+function nextField(){
+  if (VIZ_MODE === 'live' && !S.done) return;
+  if (S.done) return;
+  if (S.fi >= N - 1){ S.phase = 'merge'; S.pt = 1; S.done = true; S.doneT = 0; onDone(); return; }
+  S.fi++; S.phase = 'live'; S.pt = 0; resetAppear();
+}
+function jumpTo(i){
+  if (VIZ_MODE === 'live' && !S.done) return;
+  if (i < 0 || i >= N) return;
+  S.done = false; hideSummary(); S.fi = i; S.phase = 'live'; S.pt = 0; resetAppear();
+}
+function togglePlay(){
+  if (VIZ_MODE === 'live' && !S.done) return;
+  S.playing = !S.playing; syncPlay();
+}
+function syncPlay(){ $('btnPlay').classList.toggle('playing', S.playing); }
+function setSpeed(v){
+  S.speed = v;
+  var bs = $('speedSeg').children;
+  for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', parseFloat(bs[i].dataset.speed) === v);
+}
+function syncToggles(){
+  $('tglMk').classList.toggle('on', S.showMarkers);
+  $('tglCl').classList.toggle('on', S.showClumps);
+  $('tglLoop').classList.toggle('on', S.loop);
+}
+function toggleFull(){
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function(){});
+}
+
+function step(dt){
+  if (S.done){
+    S.doneT += dt;
+    if (S.loop && S.doneT > HOLD_DONE) restart();
+    return;
+  }
+  S.pt += dt / (DUR[S.phase] / S.speed);
+  if (S.pt >= 1){
+    if (S.phase === 'live'){ S.phase = 'dead'; S.pt = 0; }
+    else if (S.phase === 'dead'){ S.phase = 'merge'; S.pt = 0; }
+    else {
+      if (S.fi < N - 1){ S.fi++; S.phase = 'live'; S.pt = 0; resetAppear(); }
+      else { S.done = true; S.doneT = 0; onDone(); }
+    }
+  }
+}
+
+// ---------- viewport drawing ----------
+var vigKey = '', vigGrad = null;
+function strokeClumps(ctx, polys, col, csspx){
+  if (!polys || !polys.length) return;
+  ctx.save();
+  ctx.lineWidth = 1.1 * csspx;
+  ctx.strokeStyle = 'rgba(' + col + ',0.5)';
+  ctx.setLineDash([5 * csspx, 4.5 * csspx]);
+  ctx.beginPath();
+  for (var i = 0; i < polys.length; i++){
+    var p = polys[i];
+    ctx.moveTo(p[0], p[1]);
+    for (var j = 2; j < p.length; j += 2) ctx.lineTo(p[j], p[j + 1]);
+    ctx.closePath();
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+function markerRadius(m, csspx){
+  return Math.max(4.0 * csspx, Math.min(13 * csspx, Math.sqrt(m[2]) * 1.12 * csspx + 1.8 * csspx));
+}
+function drawSet(ctx, list, appArr, n, col, now, csspx){
+  var i;
+  for (i = 0; i < n; i++) if (appArr[i] === 0) appArr[i] = now;
+  // dark halo under rings/diamonds so they stay readable over bright cells
+  ctx.lineWidth = 3.4 * csspx;
+  ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+  for (i = 0; i < n; i++){
+    var mh = list[i];
+    if (mh[3] === 0){
+      ctx.beginPath(); ctx.arc(mh[0], mh[1], markerRadius(mh, csspx), 0, TAU); ctx.stroke();
+    } else {
+      var dh = 4.4 * csspx;
+      ctx.beginPath();
+      ctx.moveTo(mh[0], mh[1] - dh); ctx.lineTo(mh[0] + dh, mh[1]);
+      ctx.lineTo(mh[0], mh[1] + dh); ctx.lineTo(mh[0] - dh, mh[1]);
+      ctx.closePath(); ctx.stroke();
+    }
+  }
+  ctx.lineWidth = 1.3 * csspx;
+  ctx.strokeStyle = 'rgba(' + col + ',0.9)';
+  for (i = 0; i < n; i++){
+    var m = list[i];
+    if (m[3] === 0){
+      ctx.beginPath(); ctx.arc(m[0], m[1], markerRadius(m, csspx), 0, TAU); ctx.stroke();
+    }
+  }
+  var d = 4.4 * csspx;
+  ctx.strokeStyle = 'rgba(' + col + ',0.98)';
+  for (i = 0; i < n; i++){
+    var m2 = list[i];
+    if (m2[3] === 1){
+      ctx.beginPath();
+      ctx.moveTo(m2[0], m2[1] - d); ctx.lineTo(m2[0] + d, m2[1]);
+      ctx.lineTo(m2[0], m2[1] + d); ctx.lineTo(m2[0] - d, m2[1]);
+      ctx.closePath(); ctx.stroke();
+    }
+  }
+  ctx.lineWidth = 1.0 * csspx;
+  for (i = 0; i < n; i++){
+    var age = now - appArr[i];
+    if (age >= 0 && age < PING){
+      var m3 = list[i];
+      var t = age / PING;
+      var base = m3[3] === 0 ? markerRadius(m3, csspx) : d;
+      ctx.strokeStyle = 'rgba(' + col + ',' + (0.55 * (1 - t)).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(m3[0], m3[1], base + t * 12 * csspx, 0, TAU); ctx.stroke();
+    }
+  }
+}
+
+function drawView(now, f, ph, rl, rd){
+  var cv = $('cv'), cw = cv.clientWidth, ch = cv.clientHeight;
+  if (cw < 10 || ch < 10) return;
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  var pw = Math.round(cw * dpr), phh = Math.round(ch * dpr);
+  if (cv.width !== pw || cv.height !== phh){ cv.width = pw; cv.height = phh; }
+  var ctx = cv.getContext('2d');
+  ctx.setTransform(pw / W, 0, 0, phh / H, 0, 0);
+  var csspx = W / cw;
+
+  ctx.fillStyle = '#02040a'; ctx.fillRect(0, 0, W, H);
+  if (!f._ig || !f._ir || !f._ig.complete || !f._ir.complete){
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(147,168,188,.9)';
+    ctx.font = Math.round(15 * csspx) + 'px ' + MONO;
+    var wmsg = LIVE ? 'LIVE FEED · WAITING FOR FIRST FIELD' : '';
+    if (LIVE && LIVE_STATE.stage && LIVE_STATE.idx >= 0){
+      wmsg = 'PROCESSING FIELD ' + pad2(LIVE_STATE.idx + 1) + ' — ' + (LIVE_STAGE_LABELS[LIVE_STATE.stage] || '');
+    }
+    ctx.fillText(wmsg, W / 2, H / 2);
+    return;
+  }
+  if (ph === 'live'){ ctx.drawImage(f._ig, 0, 0, W, H); }
+  else if (ph === 'dead'){ ctx.drawImage(f._ir, 0, 0, W, H); }
+  else {
+    ctx.drawImage(f._ig, 0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.drawImage(f._ir, 0, 0, W, H);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  var vk = pw + 'x' + phh;
+  if (vk !== vigKey){
+    vigKey = vk;
+    vigGrad = ctx.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, W * 0.72);
+    vigGrad.addColorStop(0, 'rgba(0,0,0,0)');
+    vigGrad.addColorStop(1, 'rgba(0,0,0,0.30)');
+  }
+  ctx.fillStyle = vigGrad; ctx.fillRect(0, 0, W, H);
+
+  if (S.showClumps){
+    if (ph === 'live') strokeClumps(ctx, f.cl_live, '61,255,162', csspx);
+    else if (ph === 'dead') strokeClumps(ctx, f.cl_dead, '255,77,110', csspx);
+    else { strokeClumps(ctx, f.cl_live, '61,255,162', csspx); strokeClumps(ctx, f.cl_dead, '255,77,110', csspx); }
+  }
+  if (S.showMarkers){
+    if (ph === 'live') drawSet(ctx, f.mk_live, appL, rl, '61,255,162', now, csspx);
+    else if (ph === 'dead') drawSet(ctx, f.mk_dead, appD, rd, '255,77,110', now, csspx);
+    else {
+      drawSet(ctx, f.mk_live, appL, rl, '61,255,162', now, csspx);
+      drawSet(ctx, f.mk_dead, appD, rd, '255,77,110', now, csspx);
+    }
+  } else {
+    for (var i = 0; i < rl; i++) if (appL[i] === 0) appL[i] = now;
+    for (var j = 0; j < rd; j++) if (appD[j] === 0) appD[j] = now;
+  }
+
+  if (!S.done && ph !== 'merge'){
+    var sy = S.pt * H;
+    // unscanned part below the line dimmed → reads as "not processed yet"
+    ctx.fillStyle = 'rgba(0,0,0,0.26)';
+    ctx.fillRect(0, sy, W, H - sy);
+    var gg = ctx.createLinearGradient(0, sy - 130, 0, sy);
+    gg.addColorStop(0, 'rgba(120,220,255,0)');
+    gg.addColorStop(1, 'rgba(120,220,255,0.13)');
+    ctx.fillStyle = gg; ctx.fillRect(0, sy - 130, W, 130);
+    ctx.fillStyle = 'rgba(140,230,255,0.24)'; ctx.fillRect(0, sy - 4 * csspx, W, 8 * csspx);
+    ctx.fillStyle = 'rgba(205,244,255,0.86)'; ctx.fillRect(0, sy - 1.1 * csspx, W, 2.2 * csspx);
+  }
+}
+
+// ---------- chart ----------
+var chartBars = [];
+function barPath(ctx, x, y, w, h, r){
+  r = Math.min(r, w / 2, h);
+  ctx.beginPath();
+  ctx.moveTo(x, y + h);
+  ctx.lineTo(x, y + r);
+  ctx.arcTo(x, y, x + r, y, r);
+  ctx.lineTo(x + w - r, y);
+  ctx.arcTo(x + w, y, x + w, y + r, r);
+  ctx.lineTo(x + w, y + h);
+  ctx.closePath();
+}
+function niceStep(ymax){
+  if (ymax <= 400) return 100;
+  if (ymax <= 900) return 200;
+  if (ymax <= 2200) return 500;
+  return 1000;
+}
+function drawChart(rl, rd){
+  var cv = $('chartCv'), cw = cv.clientWidth, ch = cv.clientHeight;
+  if (cw < 20) return;
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)){
+    cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
+  }
+  var ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cw, ch);
+
+  var padL = 44, padR = 10, padT = 16, padB = 42;
+  var plotW = cw - padL - padR, plotH = ch - padT - padB;
+  var baseY = padT + plotH;
+  var stv = settled();
+
+  var gapG = Math.min(30, plotW * 0.028);
+  var unit = (plotW - gapG * (TP.length - 1)) / N;
+  var x = padL, gi, k;
+  chartBars = [];
+  for (gi = 0; gi < TP.length; gi++){
+    var gg = TP[gi];
+    var gw = unit * gg.count;
+    var gapIn = Math.min(10, unit * 0.22);
+    var bw = (gw - gapIn * (gg.count - 1)) / gg.count;
+    for (k = 0; k < gg.count; k++){
+      chartBars.push({ x: x + k * (bw + gapIn), w: bw, idx: gg.start + k });
+    }
+    if (gi > 0){
+      ctx.strokeStyle = 'rgba(120,170,220,.12)'; ctx.lineWidth = 1;
+      var sepX = Math.round(x - gapG / 2) + 0.5;
+      ctx.beginPath(); ctx.moveTo(sepX, padT - 4); ctx.lineTo(sepX, baseY); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(160,180,198,.95)';
+    ctx.font = '11.5px ' + SANS; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText(gg.label, x + gw / 2, baseY + 18);
+    x += gw + gapG;
+  }
+
+  // dynamic y-scale: grows with the data seen so far
+  var maxV = 0, q;
+  for (q = 0; q < stv; q++) if (F[q].total > maxV) maxV = F[q].total;
+  if (!S.done && stv < N) maxV = Math.max(maxV, rl + rd);
+  var cands = [200, 300, 400, 500, 600, 800, 1000, 1200, 1400, 1600, 2000, 2400, 3000, 4000];
+  var ymax = cands[cands.length - 1];
+  for (q = 0; q < cands.length; q++){ if (cands[q] >= maxV * 1.03){ ymax = cands[q]; break; } }
+  var step = niceStep(ymax), t;
+  ctx.font = '11px ' + MONO; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (t = 0; t <= ymax; t += step){
+    var gy = baseY - (t / ymax) * plotH;
+    ctx.strokeStyle = t === 0 ? 'rgba(120,170,220,.26)' : 'rgba(120,170,220,.08)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(padL, gy + 0.5); ctx.lineTo(cw - padR, gy + 0.5); ctx.stroke();
+    ctx.fillStyle = 'rgba(147,168,188,.8)';
+    ctx.fillText(String(t), padL - 7, gy);
+  }
+
+  var gLive = ctx.createLinearGradient(0, padT, 0, baseY);
+  gLive.addColorStop(0, 'rgba(61,255,162,.95)');
+  gLive.addColorStop(1, 'rgba(24,176,112,.86)');
+  var gDead = ctx.createLinearGradient(0, padT, 0, baseY);
+  gDead.addColorStop(0, 'rgba(255,77,110,.96)');
+  gDead.addColorStop(1, 'rgba(196,42,72,.92)');
+
+  for (var bi = 0; bi < chartBars.length; bi++){
+    var b = chartBars[bi];
+    var f = F[b.idx];
+    var cx = b.x + b.w / 2;
+    var isPast = b.idx < stv;
+    var isCur = !S.done && b.idx === S.fi;
+    var lv = 0, dv = 0;
+    if (isPast){ lv = f.live; dv = f.dead; }
+    else if (isCur){ lv = rl; dv = rd; }
+
+    ctx.font = '10.5px ' + MONO; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillStyle = isCur ? 'rgba(91,215,255,.95)' : (isPast ? 'rgba(147,168,188,.8)' : 'rgba(100,121,142,.5)');
+    ctx.fillText(String(f.field), cx, baseY + 3);
+
+    if (!isPast && !isCur){
+      ctx.fillStyle = 'rgba(120,170,220,.1)';
+      ctx.fillRect(b.x, baseY - 3, b.w, 3);
+      continue;
+    }
+    var hL = (lv / ymax) * plotH, hD = (dv / ymax) * plotH;
+    var rr = Math.min(3, b.w / 2);
+    if (hL > 0){
+      ctx.fillStyle = gLive;
+      if (hD > 0){ ctx.fillRect(b.x, baseY - hL, b.w, hL); }
+      else { barPath(ctx, b.x, baseY - hL, b.w, hL, rr); ctx.fill(); }
+    }
+    if (hD > 0){
+      ctx.fillStyle = gDead;
+      barPath(ctx, b.x, baseY - hL - hD, b.w, hD, rr); ctx.fill();
+    }
+    var topY = baseY - hL - hD;
+    if (isCur && (lv + dv > 0 || VIZ_MODE !== 'live')){
+      ctx.strokeStyle = 'rgba(140,230,255,.75)'; ctx.lineWidth = 1.2;
+      ctx.strokeRect(b.x - 1.5, topY - 1.5, b.w + 3, hL + hD + 3);
+    }
+    if ((isPast || isCur) && (lv + dv > 0 || VIZ_MODE !== 'live')){
+      ctx.fillStyle = isCur ? 'rgba(91,215,255,.95)' : 'rgba(147,168,188,.88)';
+      ctx.font = '10.5px ' + MONO; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillText(String(lv + dv), cx, topY - 4);
+    }
+  }
+}
+
+// ---------- HUD / sidebar DOM ----------
+var cache = {};
+function setText(id, s){ if (cache[id] !== s){ cache[id] = s; $(id).textContent = s; } }
+var lastViaKey = '';
+
+function updateHud(f, ph, rl, rd, totals){
+  setText('hudTp', f.time_label);
+  setText('hudField', pad2(f.field));
+  setText('hudFieldTotal', ' / ' + pad2(f.n_in_tp));
+  var chan = $('hudChan');
+  if (chan.dataset.mode !== ph) chan.dataset.mode = ph;
+  setText('hudChanText', ph === 'live' ? 'SYTO 9 — LIVE CHANNEL' : ph === 'dead' ? 'PROPIDIUM IODIDE — DEAD CHANNEL' : 'MERGE — LIVE + DEAD');
+  var eg = (f.exp_g == null ? '—' : f.exp_g.toFixed(2));
+  var er = (f.exp_r == null ? '—' : f.exp_r.toFixed(2));
+  if (ph === 'live'){ setText('hudExp', eg); setText('hudBg', String(f.bg_g)); setText('hudThr', String(f.th_g)); }
+  else if (ph === 'dead'){ setText('hudExp', er); setText('hudBg', String(f.bg_r)); setText('hudThr', String(f.th_r)); }
+  else { setText('hudExp', eg + ' / ' + er); setText('hudBg', String(f.bg_g)); setText('hudThr', String(f.th_g)); }
+
+  var chip = $('hudFieldChip');
+  var showChip = true, html;
+  if (VIZ_MODE === 'live' && LIVE_STATE.stage && !S.done){
+    var stF = F[LIVE_STATE.idx] || null;
+    var stHead = stF ? (stF.time_label + ' · FIELD ' + pad2(stF.field)) : '';
+    var stName = LIVE_STAGE_LABELS[LIVE_STATE.stage] || String(LIVE_STATE.stage).toUpperCase();
+    html = '<span class="stage">▸ ' + stHead + '</span> — ' + stName +
+           ' <span class="dim">' + (LIVE_STATE.ms || 0) + ' ms</span>';
+  } else if (ph === 'merge'){
+    html = '<span class="g">' + f.live + ' live</span> · <span class="r">' + f.dead + ' dead</span> · <b>' + f.total + '</b> total · <b>' + f.viability.toFixed(1) + '%</b> viable';
+  } else {
+    showChip = false; html = '';
+  }
+  if (chip.classList.contains('show') !== showChip) chip.classList.toggle('show', showChip);
+  if (showChip && cache.chip !== html){ cache.chip = html; chip.innerHTML = html; }
+
+  // counters: big numbers = settled fields (both channels done); "+N" = field in progress
+  var st = settled();
+  var sl = PL[st], sd = PD[st];
+  setText('cntTitle', 'RUNNING TOTAL · ' + st + ' / ' + N + ' FIELDS DONE');
+  setText('numLive', fmt(sl));
+  setText('numDead', fmt(sd));
+  var plusL = '', plusD = '';
+  if (!S.done && ph !== 'merge'){
+    var cl = (ph === 'live') ? rl : f.live;
+    var cd = (ph === 'live') ? 0 : rd;
+    if (cl > 0) plusL = '+' + cl;
+    if (cd > 0) plusD = '+' + cd;
+  }
+  setText('plusLive', plusL);
+  setText('plusDead', plusD);
+  setText('flLive', fmt(ph === 'live' ? rl : f.live));
+  setText('flDead', ph === 'live' ? '—' : fmt(rd));
+
+  // viability ring: pooled over SETTLED fields only (both channels finished)
+  var tot = sl + sd;
+  var pct = tot > 0 ? sl / tot * 100 : null;
+  setText('viaNum', pct === null ? '—' : pct.toFixed(1) + '%');
+  setText('viaFrac', fmt(sl) + ' / ' + fmt(tot));
+  var vk = pct === null ? 'n' : pct.toFixed(2);
+  if (vk !== lastViaKey){
+    lastViaKey = vk;
+    var C = TAU * 54;
+    var l = pct === null ? 0 : C * pct / 100;
+    $('arcL').style.strokeDasharray = l.toFixed(2) + ' ' + C.toFixed(2);
+    $('arcD').style.strokeDasharray = Math.max(0, C - l).toFixed(2) + ' ' + C.toFixed(2);
+    $('arcD').style.strokeDashoffset = (-l).toFixed(2);
+  }
+  var vf;
+  if (S.done) vf = 'pooled over all <b>' + N + '</b> fields';
+  else if (ph === 'merge') vf = 'this field viable <b>' + f.viability.toFixed(1) + ' %</b>';
+  else vf = 'this field —';
+  if (cache.viaField !== vf){ cache.viaField = vf; $('viaField').innerHTML = vf; }
+
+  for (var i = 0; i < TP.length; i++){
+    var tp = TP[i];
+    var doneN = Math.max(0, Math.min(tp.count, st - tp.start));
+    var active = !S.done && S.fi >= tp.start && S.fi < tp.start + tp.count;
+    var key = doneN + '|' + (S.done ? 1 : 0) + '|' + (active ? 1 : 0);
+    if (tp._key !== key){
+      tp._key = key;
+      var sl = tp._cl[doneN], sd = tp._cd[doneN];
+      tp._el.cnt.textContent = doneN + ' / ' + tp.count;
+      tp._el.bar.style.width = (doneN / tp.count * 100) + '%';
+      tp._el.via.textContent = doneN > 0 ? (sl / (sl + sd) * 100).toFixed(1) + ' %' : '—';
+      tp._el.root.classList.toggle('active', true && active);
+    }
+  }
+
+  var pill = $('statusPill');
+  var cls, stText;
+  if (VIZ_MODE === 'live' && !S.done){
+    cls = 'pill state';
+    if (LIVE_STATE.stage){
+      stText = (LIVE_STATE.idx < 0) ? 'LIVE · IMAGEJ' : ('LIVE · FIELD ' + pad2(LIVE_STATE.idx + 1) + ' / ' + N);
+    } else {
+      stText = N ? ('LIVE · FIELD ' + pad2(Math.min(S.fi + 1, N)) + ' / ' + N) : 'LIVE · WAITING';
+    }
+  } else {
+    cls = 'pill state' + (S.done ? ' done' : (!S.playing ? ' paused' : ''));
+    stText = S.done ? 'COMPLETE' : (!S.playing ? 'PAUSED' : 'ANALYSING');
+  }
+  if (pill.className !== cls) pill.className = cls;
+  setText('statusText', stText);
+
+  var frac = S.done ? 1 : (S.fi + (S.phase === 'live' ? S.pt * 0.34 : S.phase === 'dead' ? 0.34 + S.pt * 0.33 : 0.67 + S.pt * 0.33)) / N;
+  $('pbarFill').style.width = (frac * 100).toFixed(2) + '%';
+  setText('fldCounter', 'OVERALL ' + pad2(Math.min(S.fi + 1, N)) + ' / ' + N);
+}
+
+// ---------- summary ----------
+function buildSummary(){
+  var tb = $('sumBody');
+  var html = '';
+  function f1(v){ return v == null ? '—' : v.toFixed(1); }
+  for (var i = 0; i < TP.length; i++){
+    var tp = TP[i], s = tp.summary || {};
+    html += '<tr><td>' + tp.label + '</td><td>' + (s.n_fields != null ? s.n_fields : tp.count) + '</td>' +
+      '<td>' + f1(s.live_mean) + ' ± ' + f1(s.live_sd) + '</td>' +
+      '<td>' + f1(s.dead_mean) + ' ± ' + f1(s.dead_sd) + '</td>' +
+      '<td>' + f1(s.total_mean) + ' ± ' + f1(s.total_sd) + '</td>' +
+      '<td class="via-c">' + (s.viability_pct_pooled != null ? s.viability_pct_pooled.toFixed(1) : '—') + '</td>' +
+      '<td>' + (s.total_cm2_mean != null ? (s.total_cm2_mean / 1e6).toFixed(2) : '—') + '</td></tr>';
+  }
+  function mean(a){ var s = 0; for (var i = 0; i < a.length; i++) s += a[i]; return s / a.length; }
+  function sd(a){ var m = mean(a), s = 0; for (var i = 0; i < a.length; i++) s += (a[i] - m) * (a[i] - m); return Math.sqrt(s / (a.length - 1)); }
+  var lv = [], dv = [], tv = [];
+  for (var i = 0; i < N; i++){ lv.push(F[i].live); dv.push(F[i].dead); tv.push(F[i].total); }
+  var pooled = ALL_LIVE / (ALL_LIVE + ALL_DEAD) * 100;
+  html += '<tr class="all"><td>ALL</td><td>' + N + '</td>' +
+    '<td>' + mean(lv).toFixed(1) + ' ± ' + sd(lv).toFixed(1) + '</td>' +
+    '<td>' + mean(dv).toFixed(1) + ' ± ' + sd(dv).toFixed(1) + '</td>' +
+    '<td>' + mean(tv).toFixed(1) + ' ± ' + sd(tv).toFixed(1) + '</td>' +
+    '<td class="via-c">' + pooled.toFixed(1) + '</td>' +
+    '<td>' + (mean(tv) * M.k_cm2 / 1e6).toFixed(2) + '</td></tr>';
+  tb.innerHTML = html;
+  $('sumTitle').textContent = N + ' fields · ' + M.n_images + ' images · ' + TP.length + ' time points';
+  $('sumFoot').textContent = 'Mean ± SD over fields · viability = Σ live ÷ Σ (live + dead) per time point · density = objects per field × 10⁸ / ' +
+    Number(M.area_um2).toLocaleString('en-US') + ' µm². ' + (M.notes || '');
+}
+
+// ---------- layout ----------
+function fitVp(){
+  var wrap = $('vpWrap'), vp = $('vp');
+  var bw = wrap.clientWidth, bh = wrap.clientHeight;
+  if (bw < 20) return;
+  var w = bw, h = w / ASPECT;
+  if (bh > 40 && h > bh){ h = bh; w = h * ASPECT; }
+  w = Math.floor(w); h = Math.floor(h);
+  if (vp.style.width !== w + 'px') vp.style.width = w + 'px';
+  if (vp.style.height !== h + 'px') vp.style.height = h + 'px';
+  $('scaleBar').style.width = Math.round(50 * M.px_per_um * (w / W)) + 'px';
+}
+
+// ---------- init ----------
+function initDom(){
+  $('brandSub').textContent = M.subtitle;
+  $('sideNote').textContent = M.rule + (M.notes ? ' · ' + M.notes : '');
+  var tl = $('tpList');
+  tl.innerHTML = '';
+  for (var i = 0; i < TP.length; i++){
+    var tp = TP[i];
+    var d = document.createElement('div');
+    d.className = 'tp';
+    d.innerHTML = '<div class="tp-head"><b>' + tp.label + '</b><span class="tp-cnt">0 / ' + tp.count + '</span></div>' +
+      '<div class="tp-bar"><i></i></div>' +
+      '<div class="tp-foot"><span>pooled viability</span><em class="tp-via">—</em></div>';
+    (function(g){ d.addEventListener('click', function(){ jumpTo(g.start); }); })(tp);
+    tl.appendChild(d);
+    tp._el = { root: d, cnt: d.querySelector('.tp-cnt'), bar: d.querySelector('.tp-bar i'), via: d.querySelector('.tp-via') };
+  }
+
+  $('btnPlay').addEventListener('click', togglePlay);
+  $('btnPrev').addEventListener('click', prevField);
+  $('btnNext').addEventListener('click', nextField);
+  $('btnRestart').addEventListener('click', function(){ restart(); });
+  $('btnReplay').addEventListener('click', function(){
+    if (VIZ_MODE === 'live'){ VIZ_MODE = 'replay'; document.body.classList.remove('live'); }
+    restart(); S.playing = true; syncPlay();
+  });
+  $('btnFull').addEventListener('click', toggleFull);
+  $('speedSeg').addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('button[data-speed]') : null;
+    if (b) setSpeed(parseFloat(b.dataset.speed));
+  });
+  $('tglMk').addEventListener('click', function(){ S.showMarkers = !S.showMarkers; syncToggles(); });
+  $('tglCl').addEventListener('click', function(){ S.showClumps = !S.showClumps; syncToggles(); });
+  $('tglLoop').addEventListener('click', function(){ S.loop = !S.loop; syncToggles(); });
+  $('chartCv').addEventListener('click', function(e){
+    var r = $('chartCv').getBoundingClientRect();
+    var x = e.clientX - r.left;
+    for (var i = 0; i < chartBars.length; i++){
+      var b = chartBars[i];
+      if (x >= b.x - 3 && x <= b.x + b.w + 3){ jumpTo(b.idx); break; }
+    }
+  });
+  window.addEventListener('keydown', function(e){
+    var tg = e.target && e.target.tagName;
+    if (tg === 'INPUT' || tg === 'TEXTAREA') return;
+    if (e.code === 'Space'){ e.preventDefault(); togglePlay(); }
+    else if (e.code === 'ArrowRight'){ nextField(); }
+    else if (e.code === 'ArrowLeft'){ prevField(); }
+    else if (e.key === 'r' || e.key === 'R'){ restart(); }
+    else if (e.key === 'm' || e.key === 'M'){ S.showMarkers = !S.showMarkers; syncToggles(); }
+    else if (e.key === 'c' || e.key === 'C'){ S.showClumps = !S.showClumps; syncToggles(); }
+    else if (e.key === 'l' || e.key === 'L'){ S.loop = !S.loop; syncToggles(); }
+    else if (e.key === 'f' || e.key === 'F'){ toggleFull(); }
+    else if (e.key >= '1' && e.key <= '4'){ setSpeed([0.5, 1, 2, 4][parseInt(e.key, 10) - 1]); }
+  });
+  window.addEventListener('resize', fitVp);
+  if (window.ResizeObserver){
+    new ResizeObserver(fitVp).observe($('vpWrap'));
+  }
+  fitVp();
+  syncToggles(); syncPlay();
+}
+
+function applyHash(){
+  // debug/deep-link: #fi=7&phase=merge&pt=1&pause=1  (or done=1)
+  var h = location.hash.replace(/^#/, '');
+  if (!h) return false;
+  var q = {};
+  h.split('&').forEach(function(kv){ var a = kv.split('='); q[a[0]] = a[1]; });
+  if (q.fi != null) S.fi = Math.max(0, Math.min(N - 1, parseInt(q.fi, 10) || 0));
+  if (q.phase) S.phase = q.phase;
+  if (q.pt != null) S.pt = Math.max(0, Math.min(1, parseFloat(q.pt) || 0));
+  if (q.speed) S.speed = parseFloat(q.speed);
+  if (q.pause === '1') S.playing = false;
+  if (q.done === '1'){ S.done = true; S.phase = 'merge'; S.pt = 1; S.doneT = 0; onDone(); }
+  return true;
+}
+
+var lastT = 0;
+function frame(now){
+  if (!lastT) lastT = now;
+  var dt = now - lastT; lastT = now;
+  if (dt > 80) dt = 80;
+  if (!N){ window.requestAnimationFrame(frame); return; }
+  if (S.playing) step(dt);
+
+  var f = curField(), ph = curPhase();
+  var r, rl, rd;
+  if (S.done){ rl = f.live; rd = f.dead; }
+  else { r = revealedNow(); rl = r[0]; rd = r[1]; }
+  var totals = S.done ? [ALL_LIVE, ALL_DEAD] : [PL[S.fi] + rl, PD[S.fi] + rd];
+
+  drawView(now, f, ph, rl, rd);
+  drawChart(rl, rd);
+  updateHud(f, ph, rl, rd, totals);
+  window.requestAnimationFrame(frame);
+}
+
+function drawStaticOnce(){
+  var f = curField(), ph = curPhase();
+  var r = S.done ? [f.live, f.dead] : revealedNow();
+  var rl = r[0], rd = r[1];
+  var i;
+  for (i = 0; i < rl; i++) if (appL[i] === 0) appL[i] = -1e9;
+  for (i = 0; i < rd; i++) if (appD[i] === 0) appD[i] = -1e9;
+  syncPlay();
+  drawView(performance.now(), f, ph, rl, rd);
+  drawChart(rl, rd);
+  var totals = S.done ? [ALL_LIVE, ALL_DEAD] : [PL[S.fi] + rl, PD[S.fi] + rd];
+  updateHud(f, ph, rl, rd, totals);
+}
+
+function setAppearSettled(){
+  var i;
+  for (i = 0; i < appL.length; i++) appL[i] = -1e9;
+  for (i = 0; i < appD.length; i++) appD[i] = -1e9;
+}
+
+function handleLiveEvent(ev){
+  if (ev.type === 'hello'){
+    loadData(ev);
+    if (!window.__vizDomReady){ initDom(); window.__vizDomReady = true; }
+    S.fi = 0; S.phase = 'live'; S.pt = 0;
+    resetAppear();
+  } else if (ev.type === 'stage'){
+    LIVE_STATE.stage = ev.stage; LIVE_STATE.idx = ev.idx; LIVE_STATE.ms = ev.ms || 0;
+  } else if (ev.type === 'field'){
+    var f = ev.field;
+    sortMarkers(f);
+    var ig = new Image(); ig.src = f.img_g; f._ig = ig;
+    var ir = new Image(); ir.src = f.img_r; f._ir = ir;
+    F[ev.idx] = f;
+    rebuildSums();
+    S.fi = ev.idx; S.phase = 'merge'; S.pt = 1;
+    resetAppear();
+    setAppearSettled();
+    LIVE_STATE.stage = null; LIVE_STATE.idx = ev.idx;
+  } else if (ev.type === 'summary'){
+    for (var i = 0; i < TP.length && i < ev.rows.length; i++) TP[i].summary = ev.rows[i];
+  } else if (ev.type === 'done'){
+    LIVE_STATE.stage = null;
+    S.done = true; S.doneT = 0;
+    onDone();
+  } else if (ev.type === 'error'){
+    LIVE_STATE.error = ev.message;
+    $('statusText').textContent = 'ERROR';
+  }
+}
+
+function bootLive(){
+  document.body.classList.add('live');
+  S.playing = false;
+  try {
+    var es = new EventSource('/events');
+    es.onmessage = function(e){
+      var ev;
+      try { ev = JSON.parse(e.data); } catch (err) { return; }
+      try { handleLiveEvent(ev); } catch (err) { /* keep the feed alive */ }
+    };
+    window.__vizES = es;
+  } catch (err) { /* no EventSource */ }
+  window.requestAnimationFrame(frame);
+}
+
+function boot(){
+  if (LIVE){ bootLive(); return; }
+  loadData(DATA);
+  preloadImages();
+  initDom();
+  resetAppear();
+  var done = 0, total = IMGS.length;
+  function maybeStart(){
+    done++;
+    if (done >= total) window.requestAnimationFrame(frame);
+  }
+  if (window.Promise && IMGS[0] && IMGS[0].decode){
+    var ps = IMGS.map(function(im){ return im.decode().catch(function(){}); });
+    Promise.all(ps).then(function(){
+      if (applyHash()){ resetAppear(); setAppearSettled(); drawStaticOnce(); }
+      window.requestAnimationFrame(frame);
+    });
+  } else {
+    IMGS.forEach(function(im){ if (im.complete) maybeStart(); else im.onload = maybeStart; });
+  }
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
+})();
+</script>
+</body>
+</html>
