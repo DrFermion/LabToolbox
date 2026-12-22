@@ -60,7 +60,8 @@ packages = ["labtoolbox",
             "labtoolbox.semtexture",
             "labtoolbox.surfmetrics",
             "labtoolbox.naming",
-            "labtoolbox.livedead_visualizer"]
+            "labtoolbox.livedead_visualizer",
+            "labtoolbox.fumehood20"]
 
 [tool.setuptools.package-data]
 "*" = ["*.json", "*.yaml", "*.yml", "*.csv"]

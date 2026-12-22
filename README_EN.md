@@ -19,6 +19,7 @@
 | `contact_schematic` | **AFM pipeline end step**: measured geometry (period / groove depth / pillar height) → 3D bacteria-on-texture schematic + contact-geometry figure | numpy, scipy, matplotlib, igor2* |
 | `semtexture` | **Coupon-to-coupon consistency**: SEM period / orientation / coherence + tile-based ordered-area map + debris density + batch criteria (period CV, orientation SD, ICC) | numpy, scipy, pandas, matplotlib, Pillow |
 | `naming` | **Naming assistant**: folder/file names → structured fields (species/repeat/time/condition/channel/field) preview; rules first, optional user-supplied API or local model (OpenAI-compatible) fallback | stdlib only (no new dependency) |
+| `fumehood20` | **ASTRA-screened LIVE/DEAD workflow**: fume-hood 20 min — 5–100 px feature screen + >100 px frozen vision consensus (100–500 px artifact = 1) + manual review overrides + outlier-trimmed combined report | numpy, scipy, pandas, tifffile, opencv*, (python-docx/Word for DOCX/PDF) |
 
 > *Install the maintained `igor2` reader for `.ibw` with `pip install -e ".[surf]"`.
 
@@ -64,6 +65,9 @@ labtoolbox surfmetrics --file sample.ibw                     # single file
 labtoolbox livedead-cellcounter examples/livedead_counter_demo --output out  # LIVE/DEAD image counting (ImageJ)
 labtoolbox livedead-visualizer --repdir "repeat 1" --counts-csv livedead_raw_counts.csv --out out  # counting big screen (replay HTML)
 labtoolbox livedead-visualizer --repdir "repeat 1" --live --pace 0.8         # counting big screen (live processing)
+labtoolbox fumehood20 screen --dataset "fumehood-20min dataset" --out out/screen   # ASTRA 5–100 px screen
+labtoolbox fumehood20 count --repdir "repeat 1" --features out/screen/fumehood20_small_object_features.csv --annotations annotations.csv --out out/count_r1
+labtoolbox fumehood20 report --repeat1 out/count_r1 --repeat2 out/count_r2 --exclusions exclusions.csv --out out/report   # combined report
 labtoolbox schematic --input "AFM data dir" --out out --label "515 nm"      # contact-geometry schematic (AFM end step)
 ```
 
@@ -172,6 +176,7 @@ labtoolbox/
 ├── livedead/        # LIVE/DEAD
 ├── livedead_cellcounter/  # LIVE/DEAD fluorescence image counting
 ├── livedead_visualizer/   # LIVE/DEAD counting big screen (replay + live)
+├── fumehood20/            # ASTRA 5–100 px screen + >100 px vision + manual overrides + combined report
 ├── contact_angle/   # Contact angle / SFE
 ├── i18n.py          # zh/en translations
 ├── gui.py           # tkinter GUI

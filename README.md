@@ -130,6 +130,7 @@ labtoolbox --help                 # 或命令行
 | `contact_schematic` | **AFM 流程末端**: 实测几何 (周期/纹深/尖峰间距/柱高) → 细菌黏附 3D 示意图 + 接触几何图 | numpy, scipy, matplotlib, igor2* |
 | `semtexture` | **多块样品一致性**: SEM 织构周期/取向/相干度 + 分块合格区面积 + 缺陷密度 + 批量一致性判据 (周期 CV / 取向 SD / ICC) | numpy, scipy, pandas, matplotlib, Pillow |
 | `naming` | **命名助手**: 目录/文件名 → 结构化字段 (物种/重复/时间/条件/通道/视野) 预览; 规则优先, 可选用户自填 API 或本地模型 (OpenAI 兼容) 兜底 | 仅标准库 (无新增依赖) |
+| `fumehood20` | **ASTRA 筛查流程**: 通风橱 20 min LIVE/DEAD — 5–100 px 特征筛查 (ASTRA 5 项阈值) + >100 px 冻结视觉共识 (100–500 px artifact=1) + 人工复核并入 + 离群剔除合并报告 | numpy, scipy, pandas, tifffile, opencv*, (python-docx/Word 导出) |
 
 > *`.ibw` 读取使用 `igor2`：`pip install -e ".[surf]"`。
 
@@ -155,6 +156,9 @@ labtoolbox livedead --file data/livedead.xlsx
 labtoolbox livedead-cellcounter examples/livedead_counter_demo --output 结果目录   # LIVE/DEAD 图像计数 (默认 ImageJ)
 labtoolbox livedead-visualizer --repdir "repeat 1" --counts-csv livedead_raw_counts.csv --out 结果目录  # 计数大屏 (回放 HTML)
 labtoolbox livedead-visualizer --repdir "repeat 1" --live --pace 0.8   # 计数大屏 (实时: 逐视野真算 + 浏览器)
+labtoolbox fumehood20 screen --dataset "通风橱20min数据目录" --out 结果目录/screen   # ASTRA 5–100 px 特征筛查
+labtoolbox fumehood20 count --repdir "repeat 1" --features 结果目录/screen/fumehood20_small_object_features.csv --annotations 标注表.csv --out 结果目录/count_r1
+labtoolbox fumehood20 report --repeat1 结果目录/count_r1 --repeat2 结果目录/count_r2 --exclusions 剔除表.csv --out 结果目录/report   # 合并报告
 labtoolbox contact-angle --theta1 72.3 --theta2 48.2
 labtoolbox surfmetrics --folder "AFM 数据目录" --output 结果目录   # 批量: .ibw 直读, 自动校准
 # 通道默认自动选 ZSR (ZSensor Retrace, 表面粗糙度分析要求); 旧口径用 --channel height
@@ -190,6 +194,7 @@ labtoolbox/
 ├── livedead/        # LIVE/DEAD
 ├── livedead_cellcounter/  # LIVE/DEAD 荧光图像细胞计数
 ├── livedead_visualizer/   # LIVE/DEAD 计数可视化大屏 (回放 + 实时)
+├── fumehood20/            # ASTRA 5–100 px 筛查 + >100 px 视觉 + 人工并入 + 合并报告
 ├── contact_angle/   # 接触角/表面能
 ├── cli.py           # 统一命令行入口
 └── __init__.py

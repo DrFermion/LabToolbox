@@ -2,7 +2,7 @@
 
 > **Current source / 当前源码** — [Analysis contracts, changes and migration / 计算口径与迁移](../analysis-contracts.md).
 > This page also records historical behaviour. Where a baseline example differs, the migration notes apply. 本页保留历史基线；与当前实现不同处以迁移说明为准。
-> Eleven commands / 十一个子命令：`python -m labtoolbox --help` (includes `naming` and `livedead-visualizer` / 含命名解析与计数大屏)。
+> Twelve commands / 十二个命令：`python -m labtoolbox --help` (includes `naming`, `livedead-visualizer` and `fumehood20` / 含命名解析、计数大屏与 fumehood20 流程)。
 
 > [← Documentation home](../README.md) · [English](#english) · [中文](#中文)
 
@@ -28,6 +28,7 @@ The docs are written for a reader who wants to *reproduce the analysis and under
 | [`livedead`](livedead.md) | LIVE/DEAD viability statistics + two-way ANOVA | LIVE/DEAD 存活率统计 + 双因素 ANOVA | Excel/CSV `live, dead, group, time` → summary/ANOVA CSV + bar chart |
 | [`livedead_cellcounter`](livedead_cellcounter.md) | Automated LIVE/DEAD micrograph counting (repeat/time/area tree) with ImageJ or OpenCV engine | LIVE/DEAD 荧光图自动计数（ImageJ/OpenCV 引擎） | fluorescence image tree → raw/summary/ANOVA CSVs + stacked bar chart |
 | [`livedead_visualizer`](livedead_visualizer.md) | Counting "big screen": per-field scan animation (single-file HTML replay) or real-time processing streamed over SSE | 计数大屏：逐视野扫描动画（回放）/ 实时处理推送 | repeat folder (+ counts / peak-coord CSVs) → `index.html` or localhost page |
+| [`fumehood20`](fumehood20.md) | Fume-hood 20 min LIVE/DEAD workflow: ASTRA-screened 5–100 px + frozen >100 px vision consensus + manual review + outlier-trimmed combined report | 通风橱 20 min LIVE/DEAD 流程：ASTRA 5–100 px 筛查 + >100 px 视觉共识 + 人工复核 + 离群合并报告 | repeat folders + annotations CSV (+ manual JSONs) → feature/count CSVs + report/figures |
 
 ### Entry points (integration state)
 
@@ -45,6 +46,7 @@ All nine modules are reachable from both the GUI and the unified CLI; the Python
 | [`livedead`](livedead.md) | `labtoolbox livedead --file …` | 🦠 LIVE/DEAD |
 | [`livedead_cellcounter`](livedead_cellcounter.md) | `labtoolbox livedead-cellcounter FOLDER` | 🔬 LIVE/DEAD Cell Count |
 | [`livedead_visualizer`](livedead_visualizer.md) | `labtoolbox livedead-visualizer --repdir … [--live]` | 🎬 Count Visualizer |
+| [`fumehood20`](fumehood20.md) | `labtoolbox fumehood20 {screen,count,manual,report} …` | — (CLI / Python API) |
 
 ### How the modules fit together
 
@@ -102,6 +104,7 @@ A new module page should keep the same section order (`Purpose → Inputs → Ou
 | [`livedead`](livedead.md) | LIVE/DEAD 存活率统计 + 双因素 ANOVA | LIVE/DEAD viability statistics + two-way ANOVA | Excel/CSV `live, dead, group, time` → 汇总/ANOVA CSV + 柱状图 |
 | [`livedead_cellcounter`](livedead_cellcounter.md) | LIVE/DEAD 荧光图自动计数（重复/时间/区域树；ImageJ 或 OpenCV 引擎） | Automated LIVE/DEAD counting with ImageJ/OpenCV engines | 荧光图树 → 原始/汇总/ANOVA CSV + 堆叠柱状图 |
 | [`livedead_visualizer`](livedead_visualizer.md) | 计数大屏：逐视野扫描动画（单文件 HTML 回放）/ 实时模式（本地服务逐视野真算 + SSE 推送） | Counting big screen: scan animation replay or real-time SSE stream | repeat 目录（+ 计数/峰坐标 CSV）→ `index.html` 或 localhost 页面 |
+| [`fumehood20`](fumehood20.md) | 通风橱 20 min LIVE/DEAD 流程：ASTRA 5–100 px 筛查 + >100 px 视觉共识 + 人工复核 + 离群合并报告 | Fume-hood 20 min LIVE/DEAD workflow (ASTRA screen + vision >100 px + manual + outlier-trimmed report) | repeat 目录 + 标注表（+ 人工 JSON）→ 特征/计数 CSV + 报告/图 |
 
 ### 入口（集成状态）
 
@@ -119,6 +122,7 @@ A new module page should keep the same section order (`Purpose → Inputs → Ou
 | [`livedead`](livedead.md) | `labtoolbox livedead --file …` | 🦠 LIVE/DEAD |
 | [`livedead_cellcounter`](livedead_cellcounter.md) | `labtoolbox livedead-cellcounter FOLDER` | 🔬 LIVE/DEAD 细胞计数 |
 | [`livedead_visualizer`](livedead_visualizer.md) | `labtoolbox livedead-visualizer --repdir … [--live]` | 🎬 计数大屏 |
+| [`fumehood20`](fumehood20.md) | `labtoolbox fumehood20 {screen,count,manual,report} …` | —（CLI / Python API） |
 
 ### 模块之间的关系
 

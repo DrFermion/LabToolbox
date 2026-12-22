@@ -194,6 +194,96 @@ def cmd_livedead_visualizer(args):
     return 0
 
 
+def cmd_fumehood20(args):
+    """fumehood20 LIVE/DEAD workflow: ASTRA screen → counts → manual overrides → report."""
+    from . import fumehood20 as fh
+    sub = getattr(args, "fh_command", None)
+    if sub == "screen":
+        kw = dict(minpx=args.minpx, maxpx=args.maxpx, offset=args.offset)
+        if args.repdir:
+            df = fh.screen_repeat(args.repdir, repeat_key=args.repeat_key, **kw)
+        else:
+            df = fh.screen_dataset(args.dataset, **kw)
+        res = fh.write_screening_outputs(df, args.out)
+        if args.mirror:
+            fh.write_screening_outputs(df, args.mirror)
+        cats = res["categories"]
+        print(f"✅ fumehood20 ASTRA screening: {res['n_components']} components in 5–{args.maxpx} px")
+        print(f"   high-confidence={cats['high_confidence_candidate']}, "
+              f"probable_artifact={cats['probable_background_artifact']}, "
+              f"ambiguous={cats['ambiguous_review']}")
+        print(f"   features: {res['features_csv']}")
+        print(f"   summary:  {res['summary_csv']}")
+        return 0
+    if sub == "count":
+        raw = fh.count_repeat(
+            args.repdir, features=args.features, annotations=args.annotations,
+            repeat_key=args.repeat_key, minpx=args.minpx, maxpx=args.maxpx,
+            artifact_rule=not args.no_artifact_rule)
+        if args.manual_dir:
+            if not args.annotations:
+                raise ValueError("--manual-dir requires --annotations (frozen >100 px table)")
+            ann = fh.load_annotations(args.annotations)
+            adjusted, ov = fh.apply_manual_overrides(
+                raw, ann, args.manual_dir, repeat=args.manual_repeat,
+                time=args.manual_time, artifact_rule=not args.no_artifact_rule)
+            res = fh.write_manual_outputs(adjusted, ov, args.out, mirror=args.mirror)
+            print(f"✅ fumehood20 count + manual overrides: {len(ov)} reviewed >100 px regions, "
+                  f"{int(ov.manual_points.sum()) if len(ov) else 0} manual points")
+            raw_print = adjusted
+        else:
+            res = fh.write_count_outputs(raw, args.out, minpx=args.minpx, maxpx=args.maxpx,
+                                         mirror=args.mirror)
+            raw_print = raw
+            print("✅ fumehood20 ASTRA-screened count complete")
+        print(f"   raw:     {res['raw_csv']}")
+        print(f"   summary: {res['summary_csv']}")
+        print(f"   grand totals: live={int(raw_print.live.sum())}, dead={int(raw_print.dead.sum())}, "
+              f"total={int(raw_print.total.sum())}")
+        return 0
+    if sub == "manual":
+        raw = pd_read_counts(args.raw)
+        ann = fh.load_annotations(args.annotations)
+        adjusted, ov = fh.apply_manual_overrides(
+            raw, ann, args.manual_dir, repeat=args.repeat, time=args.time,
+            artifact_rule=not args.no_artifact_rule)
+        res = fh.write_manual_outputs(adjusted, ov, args.out, mirror=args.mirror)
+        print(f"✅ fumehood20 manual overrides: {len(ov)} reviewed regions, "
+              f"{int(ov.manual_points.sum()) if len(ov) else 0} manual points")
+        print(f"   raw:     {res['raw_csv']}")
+        print(f"   overrides: {res['overrides_csv']}")
+        print(f"   summary: {res['summary_csv']}")
+        return 0
+    if sub == "report":
+        out = fh.build_combined_report(
+            {"repeat 1": args.repeat1, "repeat 2": args.repeat2}, args.out,
+            prefix=args.prefix, exclusions=args.exclusions,
+            screening_summary=args.screening_summary,
+            manual_overrides=args.manual_overrides,
+            manual_before=args.manual_before, title=args.title or None,
+            write_docx=bool(args.docx or args.pdf), write_pdf=bool(args.pdf),
+            mirror=args.mirror)
+        print(f"✅ fumehood20 combined report: {out['markdown']}")
+        if out.get("docx"):
+            print(f"   docx: {out['docx']}")
+        if out.get("pdf"):
+            print(f"   pdf:  {out['pdf']}")
+        print(f"   figures: {len(out['figures'])}; CSVs: {len(out['csv'])}")
+        c = out["condition_summary"]
+        for _, r in c.iterrows():
+            print(f"   {r['repeat']} {fh.LAB.get(r['time'], r['time'])}: n={int(r.n_fields)}, "
+                  f"total density {r.total_density/1e6:.3f} ×10⁶, pooled red {r.pooled_red:.2f}%")
+        return 0
+    raise ValueError("unknown fumehood20 subcommand; use screen | count | manual | report")
+
+
+def pd_read_counts(path):
+    import os
+    import pandas as pd
+    p = os.path.join(path, "livedead_raw_counts.csv") if os.path.isdir(path) else path
+    return pd.read_csv(p)
+
+
 def cmd_contact_angle(args):
     from .contact_angle import run as ca_run
     result = ca_run(args.theta1, args.theta2, args.liquid1, args.liquid2)
@@ -249,6 +339,8 @@ COMMANDS = {
                             "LIVE/DEAD 计数可视化大屏 (逐视野回放 build / 实时 --live)"),
     "naming": (cmd_naming,
                "命名助手: 目录/文件名 → 结构化字段预览 (规则优先, 可选 API/本地模型兜底)"),
+    "fumehood20": (cmd_fumehood20,
+                   "fumehood20 LIVE/DEAD: ASTRA 5–100 px 筛查计数 + >100 px 视觉表 + 人工复核 + 合并报告"),
 }
 
 
@@ -374,6 +466,60 @@ def build_parser():
                    help="40X 视野面积 µm² (默认 46946.10)")
     p.add_argument("--px-per-um", type=float, default=5.4, dest="px_per_um",
                    help="像素/µm (默认 5.4 = 0.185 µm/px)")
+
+    p = sub.add_parser("fumehood20", help=COMMANDS["fumehood20"][1])
+    fh = p.add_subparsers(dest="fh_command", help="fumehood20 subcommand")
+    q = fh.add_parser("screen", help="compute ASTRA per-component features + 5–100 px screen (one repeat or both)")
+    g = q.add_mutually_exclusive_group(required=True)
+    g.add_argument("--repdir", default=None, help="single repeat folder (3h/5h/7h with g<N>.tif/r<N>.tif)")
+    g.add_argument("--dataset", default=None, help="dataset folder containing 'repeat 1' and 'repeat 2'")
+    q.add_argument("--repeat-key", default=None, dest="repeat_key", help="repeat1/repeat2 for --repdir (inferred if omitted)")
+    q.add_argument("--minpx", type=int, default=5)
+    q.add_argument("--maxpx", type=int, default=100)
+    q.add_argument("--offset", type=int, default=40, help="threshold = histogram mode + offset (default 40)")
+    q.add_argument("--out", required=True, help="output directory")
+    q.add_argument("--mirror", default=None, help="optional second output directory for identical CSVs")
+
+    q = fh.add_parser("count", help="count a repeat: ASTRA-screened 5–100 px + frozen >100 px vision table")
+    q.add_argument("--repdir", required=True, help="single repeat folder")
+    q.add_argument("--out", required=True, help="output directory")
+    q.add_argument("--features", default=None, help="screening feature CSV (omit to recompute on the fly)")
+    q.add_argument("--annotations", default=None, help="frozen >100 px vision annotation CSV (required if any >100 px regions)")
+    q.add_argument("--repeat-key", default=None, dest="repeat_key")
+    q.add_argument("--minpx", type=int, default=5)
+    q.add_argument("--maxpx", type=int, default=100)
+    q.add_argument("--no-artifact-rule", action="store_true", help="do not apply 100–500 px consensus-artifact = 1")
+    q.add_argument("--manual-dir", default=None, dest="manual_dir", help="manual-counter annotations directory (JSON files)")
+    q.add_argument("--manual-repeat", default="repeat2", dest="manual_repeat")
+    q.add_argument("--manual-time", default="7h", dest="manual_time")
+    q.add_argument("--mirror", default=None)
+
+    q = fh.add_parser("manual", help="integrate manual >100 px click annotations into an existing raw count CSV")
+    q.add_argument("--raw", required=True, help="raw count CSV or counts directory")
+    q.add_argument("--annotations", required=True, help="frozen >100 px vision annotation CSV")
+    q.add_argument("--manual-dir", required=True, dest="manual_dir", help="manual-counter annotations directory")
+    q.add_argument("--repeat", default="repeat2", help="repeat key in annotations (default repeat2)")
+    q.add_argument("--time", default="7h", help="time key in annotations (default 7h)")
+    q.add_argument("--out", required=True)
+    q.add_argument("--mirror", default=None)
+    q.add_argument("--no-artifact-rule", action="store_true")
+
+    q = fh.add_parser("report", help="combined repeat 1 + repeat 2 outlier-trimmed report (CSV + figures + md/docx/pdf)")
+    q.add_argument("--repeat1", required=True, help="repeat 1 count CSV or counts directory")
+    q.add_argument("--repeat2", required=True, help="repeat 2 count CSV or counts directory")
+    q.add_argument("--out", required=True, help="output directory")
+    q.add_argument("--prefix", default="fumehood20_combined_astra_report")
+    q.add_argument("--title", default=None)
+    q.add_argument("--exclusions", default=None, help="cell-level exclusion registry CSV")
+    q.add_argument("--screening-summary", default=None, dest="screening_summary",
+                   help="5–100 px screening summary CSV (adds retention table)")
+    q.add_argument("--manual-overrides", default=None, dest="manual_overrides",
+                   help="manual overrides CSV (adds manual review section)")
+    q.add_argument("--manual-before", default=None, dest="manual_before",
+                   help="pre-manual repeat 2 raw counts CSV/dir (for automated → manual table)")
+    q.add_argument("--docx", action="store_true", help="also write DOCX (requires python-docx)")
+    q.add_argument("--pdf", action="store_true", help="also write PDF through Word (implies DOCX; Windows)")
+    q.add_argument("--mirror", default=None, help="optional mirror directory")
 
     p = sub.add_parser("surfmetrics", help=COMMANDS["surfmetrics"][1])
     inputs = p.add_mutually_exclusive_group(required=True)
