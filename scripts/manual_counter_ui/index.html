@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual Counter · LIVE/DEAD >100 px</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">✛</div>
+    <div>
+      <h1>Manual Counter</h1>
+      <div class="sub" id="datasetTitle">LIVE/DEAD · >100 px 人工复核</div>
+    </div>
+  </div>
+  <div class="field-nav">
+    <button id="btnPrevField" class="icon-btn" title="上一个视野 (←)">‹</button>
+    <select id="fieldSelect" aria-label="选择视野"></select>
+    <button id="btnNextField" class="icon-btn" title="下一个视野 (→)">›</button>
+  </div>
+  <div class="top-actions">
+    <div class="progress-pill" id="fieldProgress">—</div>
+    <button id="btnHelp" class="ghost">说明 / 快捷键</button>
+    <button id="btnExport" class="primary">导出数据 / 训练包</button>
+  </div>
+</header>
+
+<main class="workspace">
+  <section class="viewer">
+    <div class="toolbar">
+      <div class="segmented" id="channelTabs">
+        <button data-ch="g" class="active"><span class="ch-dot g"></span>Green <small>SYTO 9</small> <b id="tabCountG">—</b></button>
+        <button data-ch="r"><span class="ch-dot r"></span>Red <small>PI</small> <b id="tabCountR">—</b></button>
+      </div>
+      <div class="toggles">
+        <label><input type="checkbox" id="togBig" checked><span>&gt;100 px 区域轮廓</span></label>
+        <label><input type="checkbox" id="togSmall"><span>5–100 px 小菌标记</span></label>
+        <label><input type="checkbox" id="togVision" checked><span>视觉AI计数点</span></label>
+      </div>
+      <div class="view-actions">
+        <button id="btnFit" class="ghost">适应窗口</button>
+        <div class="zoom-box">
+          <button id="btnZoomOut" class="icon-btn">−</button>
+          <span id="zoomLabel">100%</span>
+          <button id="btnZoomIn" class="icon-btn">+</button>
+        </div>
+        <button id="btnUndo" class="ghost" title="撤销最后一点 (Ctrl+Z)">↶ 撤销</button>
+      </div>
+    </div>
+    <div id="canvasWrap" class="canvas-wrap">
+      <canvas id="canvas"></canvas>
+      <div id="loading" class="overlay"><div class="spinner"></div><span>加载视野…</span></div>
+      <div class="canvas-hint" id="canvasHint">滚轮缩放 · 拖动平移 · <b>左键</b>在 &gt;100 px 区域内点击一个菌 · <b>右键</b>点可删除</div>
+      <div class="rule-badge" id="ruleBadge"></div>
+    </div>
+    <div class="footerbar">
+      <span id="statusSave" class="save-state saved">已保存</span>
+      <span id="coords">x — , y —</span>
+      <span id="channelNote">绿色 = SYTO 9（live proxy） · 红色 = PI（dead proxy）</span>
+    </div>
+  </section>
+
+  <aside class="side">
+    <section class="panel stats-panel">
+      <div class="panel-head"><h2>当前视野统计</h2><span class="muted" id="statsRule"></span></div>
+      <div id="statsContent"></div>
+    </section>
+
+    <section class="panel selected-panel">
+      <div class="panel-head"><h2>选中区域</h2><span id="selectedBadge" class="badge muted">未选择</span></div>
+      <div id="selectedContent" class="dim">左键点击图像中的 &gt;100 px 区域，或在下方列表点击一行。</div>
+      <div class="btn-row">
+        <button id="btnZero" class="ghost small" disabled>标记为 0（无细菌）</button>
+        <button id="btnClearRegion" class="ghost small" disabled>清除本区点击</button>
+      </div>
+    </section>
+
+    <section class="panel regions-panel">
+      <div class="panel-head"><h2>&gt;100 px 区域列表</h2><span id="regionCount" class="muted"></span></div>
+      <div class="legend">
+        <span><i class="dot manual"></i>人工点击</span>
+        <span><i class="dot resolved"></i>视觉已分辨</span>
+        <span><i class="dot vision"></i>视觉AI点</span>
+        <span><i class="dot other"></i>致密/伪影/未定</span>
+        <span><i class="dot done"></i>已审核</span>
+      </div>
+      <div class="region-list" id="regionList"></div>
+    </section>
+  </aside>
+</main>
+
+<dialog id="helpDlg">
+  <div class="dlg-head"><h3>怎么用</h3><button class="close" data-close="helpDlg">×</button></div>
+  <div class="dlg-body">
+    <p><b>自动统计</b>：每个通道按阈值 = 直方图众数 + <span class="rule-offset">40</span>、8-连通区域，<b><span class="rule-minpx">5</span>–<span class="rule-maxpx">100</span> px</b> 的每个连通区自动计 1（蓝色小圈可按需显示）。</p>
+    <p><b>大于 <span class="rule-maxpx">100</span> px 的区域</b>：已由视觉 AI 分类/计数（图上青色小点 = 视觉 AI 计数的定位点，区域轮廓颜色=视觉类别）；人工训练项目保留 — 切换 Green / Red 通道，在轮廓内逐个人工点击细菌用于收集训练标注；每次点击立即保存。</p>
+    <p><b>已审核状态</b>：点击过的区域自动标为已审核；如果某个大区域里确实没有可数细菌（或人工复核为 0），选中它后点 "标记为 0（无细菌）"，这样导出训练数据时会把 0 当作明确标签而不是漏标。</p>
+    <p><b>删除</b>：右键点击已有圆点附近可删除该点；Ctrl+Z 撤销当前通道最后一点；右侧面板也可清除整个区域的点。</p>
+    <p><b>导出</b>：右上角 "导出数据 / 训练包" 会把人工点击写成 CSV，并为已审核的每个大区域保存 512×512 隔离裁剪、掩膜和 manifest，可用于评估/迭代识别算法（也可对比冻结的 Flash 视觉计数）。</p>
+    <ul class="keys">
+      <li><kbd>G</kbd> / <kbd>R</kbd> 切换 Green / Red 通道</li>
+      <li><kbd>←</kbd> / <kbd>→</kbd> 上一个 / 下一个视野</li>
+      <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> 撤销当前通道最后一点</li>
+      <li>滚轮缩放（以鼠标为中心） · 拖动平移 · 双击不想连点：没有双击功能</li>
+    </ul>
+  </div>
+</dialog>
+
+<dialog id="exportDlg">
+  <div class="dlg-head"><h3>导出完成</h3><button class="close" data-close="exportDlg">×</button></div>
+  <div class="dlg-body" id="exportBody"></div>
+</dialog>
+
+<script src="/app.js"></script>
+</body>
+</html>

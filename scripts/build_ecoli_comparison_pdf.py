@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """build_ecoli_comparison_pdf.py — 把 3 张对比图合成一个 PDF (无正文文字, 每页一张图)
-页序: (1) 过往盖玻片 control 3 组 vs 本次   (2) 本次 vs Yuhua 论文 S.S   (3) 死亡率对比 (a)(b)
+页序: (1) 过往盖玻片 control 3 组 vs 本次   (2) 本次 vs Yuhua 论文 S.S (不同单位, 左右轴)   (3) 红比例 (proxy) 对比 (a)(b)
 输出: <20261218 dataset>/ecoli_control_comparisons_20261218.pdf + personal + mirror
 用法: env -u PYTHONPATH "C:/Users/PC/miniconda3/python.exe" scripts/build_ecoli_comparison_pdf.py
 """
@@ -38,7 +38,7 @@ def main():
         rect = fitz.Rect((pw - w) / 2, (ph - h) / 2, (pw + w) / 2, (ph + h) / 2)
         page.insert_image(rect, filename=p)
     out = os.path.join(DS_NEW, OUT_NAME)
-    doc.set_metadata({'title': 'E. coli control comparisons — 20261218 repeat 1'})
+    doc.set_metadata({'title': '316L control comparisons (detection proxies) — 20261218 repeat 1'})
     doc.save(out, deflate=True)
     doc.close()
     for d in (PERSONAL, MIRROR):

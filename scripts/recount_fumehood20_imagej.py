@@ -76,12 +76,13 @@ def main():
     ap.add_argument('--minpx', type=int, default=MINPX)
     ap.add_argument('--out', default='')
     ap.add_argument('--mirror', default='')
+    ap.add_argument('--circ', default='0.00-1.00')
     args = ap.parse_args()
     if not args.out:
         args.out = OUT if args.minpx == MINPX else os.path.join(DS, 'imagej_counts_min%d' % args.minpx)
     if not args.mirror:
         args.mirror = MIRROR if args.minpx == MINPX else MIRROR + '_min%d' % args.minpx
-    print('counting: minpx=%d  circularity=0.00-1.00  out=%s' % (args.minpx, args.out), flush=True)
+    print('counting: minpx=%d  circularity=%s  out=%s' % (args.minpx, args.circ, args.out), flush=True)
     os.makedirs(args.out, exist_ok=True)
     os.makedirs(args.mirror, exist_ok=True)
     qc_dir = os.path.join(args.out, 'qc')
@@ -115,7 +116,7 @@ def main():
     raw_csv = os.path.join(args.mirror, '_imagej_out.csv')
     if os.path.exists(raw_csv):
         os.unlink(raw_csv)
-    rows, log = run_imagej(stage, raw_csv, qc_dir, minpx=args.minpx)
+    rows, log = run_imagej(stage, raw_csv, qc_dir, minpx=args.minpx, circ=args.circ)
     print(log.strip()[-800:])
     ct = {r['filename']: r for r in rows}
     print(f'ImageJ returned {len(rows)} image rows')
