@@ -6,7 +6,7 @@ ImageJ Find Maxima 按亮度局部极大值 (prominence) 计峰, 能把连片里
 其计数与连通域计数一致 (3 h 3-g1: 193 vs 190; 5 h 各视野 -7…+1 %), 连片视野给出更高的计数。
 
 流程: 暂存目录改名 <t>-<ch><n>.tif → ImageJ 宏 count_livedead_maxima.ijm (prominence 30/40/50) → CSV。
-输出: <DS>/imagej_counts_min3/livedead_maxima_counts.csv (+ mirror E:/LabToolbox/output/fumehood20_20261218_min3)
+输出: <DS>/imagej_counts_min3/livedead_maxima_counts.csv (+ mirror C:/LabToolbox/output/fumehood20_20261218_min3)
 
 用法: env -u PYTHONPATH "C:/Users/PC/miniconda3/python.exe" scripts/fumehood20_maxima_counts.py
 """
@@ -25,8 +25,8 @@ import pandas as pd
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
       'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_316L-control-fumehood-20min_20261218')
 OUT = os.path.join(DS, 'imagej_counts_min3')
-MIRROR = 'E:/LabToolbox/output/fumehood20_20261218_min3'
-IJ = 'E:/ImageJ/ImageJ'
+MIRROR = 'C:/LabToolbox/output/fumehood20_20261218_min3'
+IJ = 'C:/ImageJ/ImageJ'
 MACRO = os.path.join(IJ, 'macros', 'count_livedead_maxima.ijm')
 JAVA = os.path.join(IJ, 'jre', 'bin', 'java.exe')
 IJAR = os.path.join(IJ, 'ij.jar')

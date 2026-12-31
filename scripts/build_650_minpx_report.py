@@ -21,7 +21,7 @@ DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文�
 OUT = os.path.join(DS, 'imagej_counts_no_minpx')
 PERSONAL = ('F:/OneDrive - University of Dundee/Ruinong_Pan_Personal/'
             '650nm_LIVE-DEAD_no_minpixel_20261018')
-MIRROR = 'E:/LabToolbox/output/650_minpx_20261018'
+MIRROR = 'C:/LabToolbox/output/650_minpx_20261018'
 SCRATCH = 'C:/Users/PC/AppData/Local/hermes/cache/scratch/650_minpx'
 PDF_NAME = '650nm_LIVE-DEAD_repeat1_no-min-pixel_20261018.pdf'
 
@@ -252,7 +252,7 @@ for line in [
     'per image, blue circles + numbering); qc_sheets/ — two diagnostic sheets in which blue circles '
     'mark objects already counted at 3 px and magenta boxes the newly added 1–2 px objects, with a '
     '×3 zoom of the densest region (yellow box).',
-    'Scripts: E:\\LabToolbox\\scripts\\recount_650_minpx_imagej.py (counting), '
+    'Scripts: C:\\LabToolbox\\scripts\\recount_650_minpx_imagej.py (counting), '
     'make_650_minpx_outputs.py (tables and figures), build_650_minpx_report.py (this report); '
     'macro scripts/imagej/count_livedead.ijm (now takes optional size limits, defaults 3/500). '
     'Repository: github.com/DrFermion/LabToolbox.',

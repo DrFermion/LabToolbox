@@ -6,7 +6,7 @@
   <dataset>/drycontrol_condition_summary.csv
   <dataset>/drycontrol_wet_vs_dry.csv
   Ruinong_Pan_Personal/LIVE-DEAD_drycontrol_repeat1_20261216/ (docx/pdf/图/csv/README)
-  E:/LabToolbox/output/drycontrol_20261216/ (镜像)
+  C:/LabToolbox/output/drycontrol_20261216/ (镜像)
 用法: env -u PYTHONPATH "C:/Users/PC/miniconda3/python.exe" scripts/build_drycontrol_report.py
 """
 from __future__ import annotations
@@ -26,7 +26,7 @@ from md_to_docx import md_to_docx  # noqa: E402
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
       'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_316L-control-wet-vs-air-dried_20261216')
 OUT = os.path.join(DS, 'imagej_counts')
-MIRROR = 'E:/LabToolbox/output/drycontrol_20261216'
+MIRROR = 'C:/LabToolbox/output/drycontrol_20261216'
 PERSONAL = ('F:/OneDrive - University of Dundee/Ruinong_Pan_Personal/'
             'LIVE-DEAD_drycontrol_repeat1_20261216')
 STAMP = '20261216'

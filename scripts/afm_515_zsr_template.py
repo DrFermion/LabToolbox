@@ -19,14 +19,14 @@ import shutil
 import subprocess
 import sys
 
-sys.path.insert(0, r"E:\LabToolbox")
+sys.path.insert(0, r"C:\LabToolbox")
 from labtoolbox.surfmetrics.surfmetrics import run  # noqa: E402
 
 BASE = (r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - "
         r"Ruinong Pan_Antibacterial Surfaces\AFM Steel Samples\515 samples")
 OUT = os.path.join(BASE, "AFM_surface_analysis_20260915_ZSR")
 OLD = os.path.join(BASE, "AFM_surface_analysis_20260912", "surface_metrics_515nm_all.csv")
-MIRROR = r"E:\LabToolbox\output\afm_515_zsr_template"
+MIRROR = r"C:\LabToolbox\output\afm_515_zsr_template"
 BAND = (258.0, 772.0)          # 515 nm 激光: LIPSS 周期物理上落在 0.5λ~1.5λ
 
 GROUPS = [

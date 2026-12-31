@@ -11,7 +11,7 @@
           Analyze Particles size = 15-500 px — 2026-11-05 主人定口径)。QC 图 (每粒子蓝圈+编号) 一并输出。
 
 输出: <DS>/imagej_counts/          (livedead_raw_counts.csv, livedead_summary.csv, qc/)
-      E:/LabToolbox/output/fumehood20_20261218/  (镜像)
+      C:/LabToolbox/output/fumehood20_20261218/  (镜像)
 
 用法: env -u PYTHONPATH "C:/Users/PC/miniconda3/python.exe" scripts/recount_fumehood20_imagej.py
 """
@@ -31,8 +31,8 @@ import pandas as pd
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
       'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_316L-control-fumehood-20min_20261218')
 OUT = os.path.join(DS, 'imagej_counts')
-MIRROR = 'E:/LabToolbox/output/fumehood20_20261218'
-IJ = 'E:/ImageJ/ImageJ'
+MIRROR = 'C:/LabToolbox/output/fumehood20_20261218'
+IJ = 'C:/ImageJ/ImageJ'
 MACRO = os.path.join(IJ, 'macros', 'count_livedead.ijm')
 JAVA = os.path.join(IJ, 'jre', 'bin', 'java.exe')
 IJAR = os.path.join(IJ, 'ij.jar')

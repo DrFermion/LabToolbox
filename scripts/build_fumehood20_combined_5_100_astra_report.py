@@ -29,9 +29,9 @@ OLD_IC1 = os.path.join(DS, 'imagej_counts_5_100_vision')
 OLD_IC2 = os.path.join(DS, 'imagej_counts_5_100_vision_repeat2_manual7h_20261222')
 OV_PATH = os.path.join(DS, 'r2_7h_manual_overrides_20261222.csv')
 EXCL_PATH = os.path.join(DS, 'fumehood20_repeat2_exclusions_20261221.csv')
-SCREEN_SUM = 'E:/LabToolbox/output/fumehood20_astra_screen_20261222/all_small_object_screening_summary.csv'
+SCREEN_SUM = 'C:/LabToolbox/output/fumehood20_astra_screen_20261222/all_small_object_screening_summary.csv'
 FIG = os.path.join(DS, 'figures')
-MIRROR = 'E:/LabToolbox/output/fumehood20_combined_5_100_astra_outlier_trimmed_20261222'
+MIRROR = 'C:/LabToolbox/output/fumehood20_combined_5_100_astra_outlier_trimmed_20261222'
 PERSONAL = ('F:/OneDrive - University of Dundee/Ruinong_Pan_Personal/'
             'LIVE-DEAD_fumehood20_combined_5_100_astra_20261222')
 STEM = 'fumehood20_combined_report_20261222_5_100_astra_outlier_trimmed'
@@ -384,7 +384,7 @@ def main():
              os.path.join(IC1, 'livedead_raw_counts.csv'), os.path.join(IC1, 'livedead_summary.csv'),
              os.path.join(IC2, 'livedead_raw_counts.csv'), os.path.join(IC2, 'livedead_summary.csv'),
              os.path.join(SCREEN_SUM),
-             'E:/LabToolbox/output/fumehood20_astra_screen_20261222/all_small_object_features_v3.csv']
+             'C:/LabToolbox/output/fumehood20_astra_screen_20261222/all_small_object_features_v3.csv']
     for d in (MIRROR, PERSONAL):
         os.makedirs(os.path.join(d, 'figures'), exist_ok=True)
         for p in files:

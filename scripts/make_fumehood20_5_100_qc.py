@@ -10,7 +10,7 @@ Outputs:
   <DS>/qc_5_100_vision_20261222/fields/<repeat>_<time>_f<field>_QC.png
   <DS>/qc_5_100_vision_20261222/fumehood20_5_100_vision_QC_20261222.pdf  (one page per field)
   <DS>/fumehood20_5_100_vision_field_counts_20261222.csv
-  mirror E:/LabToolbox/output/fumehood20_5_100_vision_qc_20261222/
+  mirror C:/LabToolbox/output/fumehood20_5_100_vision_qc_20261222/
 """
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ ANN = os.path.join(DS, 'fumehood20_vision_gt100_20261222',
 IC1 = os.path.join(DS, 'imagej_counts_5_100_vision', 'livedead_raw_counts.csv')
 IC2 = os.path.join(DS, 'imagej_counts_5_100_vision_repeat2', 'livedead_raw_counts.csv')
 QC_DIR = os.path.join(DS, 'qc_5_100_vision_20261222')
-MIRROR = 'E:/LabToolbox/output/fumehood20_5_100_vision_qc_20261222'
+MIRROR = 'C:/LabToolbox/output/fumehood20_5_100_vision_qc_20261222'
 MINPX, MAXPX, OFFSET = 5, 100, 40
 ORDER = ['3h', '5h', '7h']
 LAB = {'3h': '3 h', '5h': '5 h', '7h': '7 h'}

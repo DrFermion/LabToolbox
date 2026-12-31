@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """build_sem_texture_report.py — English report: SEM texture consistency criteria + results.
 
-Inputs (read-only)   : E:\\LabToolbox\\output\\sem_texture_20261103\\*.csv
+Inputs (read-only)   : C:\\LabToolbox\\output\\sem_texture_20261103\\*.csv
                        + the v5 DLOA reconciliation CSV from the thesis appendix (optional)
 Outputs              : docx + PDF + figures + CSVs, archived to
                        F:\\...\\Ruinong_Pan_Personal\\SEM_texture_consistency_20261103\\
@@ -32,7 +32,7 @@ from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.oxml.ns import qn
 from docx.oxml import OxmlElement, parse_xml
 
-OUT = r"E:\LabToolbox\output\sem_texture_20261103"
+OUT = r"C:\LabToolbox\output\sem_texture_20261103"
 IMG_ROOT = (r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - "
             r"Ruinong Pan_Antibacterial Surfaces\SEM-EDX graphics\02_SEM_raw_images")
 APX = (r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - Ruinong Pan_Antibacterial Surfaces"
@@ -187,7 +187,7 @@ def fig_tile_hist():
 def fig_maps(picks=("1-1_e.bmp", "4-1_e.bmp", "1-2_e.bmp", "8-2_e.bmp")):
     """raw | class map for four coupons, using the module's own tile classes."""
     import sys
-    sys.path.insert(0, r"E:\LabToolbox")
+    sys.path.insert(0, r"C:\LabToolbox")
     from labtoolbox.semtexture.texture import analyse_image, _load_gray, _crop_scalebar
     from matplotlib.colors import ListedColormap, BoundaryNorm
 
@@ -771,7 +771,7 @@ para(doc, "or, for this dataset:")
 p = doc.add_paragraph()
 r = p.add_run("python -m labtoolbox.cli sem-texture \\\n"
               "    --folder \"F:\\...\\SEM-EDX graphics\\02_SEM_raw_images\" \\\n"
-              "    --output \"E:\\LabToolbox\\output\\sem_texture_20261103\"")
+              "    --output \"C:\\LabToolbox\\output\\sem_texture_20261103\"")
 r.font.name = "Consolas"; r.font.size = Pt(8.5)
 para(doc, "GUI: `python -m labtoolbox.gui` → tab **🧭 Texture Consistency** (same three parameters).")
 para(doc, "Every run writes:")
@@ -814,8 +814,8 @@ for s in [
     "Earlier period values in Fig. 1: `Thesis_Appendices_20260917/C - SEM-EDX and LIPSS/C1/LIPSS_period_angles_reconciled.csv` "
     "(v4 spot-based and v5 ring-based columns).",
     "AFM reference 384.6 nm: `AFM_surface_analysis_20260915_ZSR` (ZSensor Retrace, median of the consistent scans).",
-    "Analysis code: `E:\\LabToolbox\\labtoolbox\\semtexture\\texture.py`; report builder: "
-    "`E:\\LabToolbox\\scripts\\build_sem_texture_report.py`.",
+    "Analysis code: `C:\\LabToolbox\\labtoolbox\\semtexture\\texture.py`; report builder: "
+    "`C:\\LabToolbox\\scripts\\build_sem_texture_report.py`.",
 ]:
     bullet(doc, s, size=Pt(9))
 

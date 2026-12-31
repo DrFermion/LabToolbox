@@ -9,13 +9,13 @@ import sys
 
 import numpy as np
 
-sys.path.insert(0, r"E:\LabToolbox")
+sys.path.insert(0, r"C:\LabToolbox")
 from labtoolbox.surfmetrics.surfmetrics import (load_heightmap, stripe_orientation,  # noqa: E402
                                                 _sample_line, profile_lines_for, plot_profiles)
 
 BASE = (r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - "
         r"Ruinong Pan_Antibacterial Surfaces\AFM Steel Samples\515 samples")
-OUT = r"E:\LabToolbox\output\afm_515_newtemplate_probe"
+OUT = r"C:\LabToolbox\output\afm_515_newtemplate_probe"
 os.makedirs(OUT, exist_ok=True)
 
 FILES = [

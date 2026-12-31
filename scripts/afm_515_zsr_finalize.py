@@ -7,7 +7,7 @@ import sys
 
 import numpy as np
 
-sys.path.insert(0, r"E:\LabToolbox")
+sys.path.insert(0, r"C:\LabToolbox")
 from labtoolbox.surfmetrics.surfmetrics import (load_heightmap, plane_subtract,  # noqa: E402
                                                 despike_z, plot3d, surface_metrics)
 

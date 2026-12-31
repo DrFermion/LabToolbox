@@ -19,7 +19,7 @@ DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文�
 IC = os.path.join(DS, 'imagej_counts')
 PERSONAL = ('F:/OneDrive - University of Dundee/Ruinong_Pan_Personal/'
             '650nm_LIVE-DEAD_repeat1_20261015')
-MIRROR = 'E:/LabToolbox/output/livedead_650nm_20261014'
+MIRROR = 'C:/LabToolbox/output/livedead_650nm_20261014'
 SCRATCH = 'C:/Users/PC/AppData/Local/hermes/cache/scratch'
 FIG = os.path.join(IC, '650nm_livedead_timecourse_repeat1.png')
 AAFIG = os.path.join(IC, '650nm_livedead_antiadhesion_repeat1.png')
@@ -195,7 +195,7 @@ for line in [
     'Counts / summaries: imagej_counts/<species>/livedead_raw_counts.csv; combined summary: '
     'imagej_counts/650nm_livedead_timecourse_summary.csv; exposure log: imagej_counts/exposure_log.csv; '
     'QC overlays: imagej_counts/<species>/qc/<time>/ (30 per group).',
-    'Scripts: E:\\LabToolbox\\scripts\\plot_650_livedead_timecourse.py (figure), '
+    'Scripts: C:\\LabToolbox\\scripts\\plot_650_livedead_timecourse.py (figure), '
     'build_650_livedead_report.py (this report). Repository: github.com/DrFermion/LabToolbox.']:
     doc.add_paragraph(line, style='List Bullet')
 

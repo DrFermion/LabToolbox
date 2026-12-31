@@ -19,8 +19,8 @@ from scipy import ndimage as ndi
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
       'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/'
       'LIVE-DEAD_316L-control-fumehood-20min_20261218')
-MIR1 = 'E:/LabToolbox/output/fumehood20_20261218_clumpsplit'
-MIR2 = 'E:/LabToolbox/output/fumehood20_20261218_clumpsplit_repeat2'
+MIR1 = 'C:/LabToolbox/output/fumehood20_20261218_clumpsplit'
+MIR2 = 'C:/LabToolbox/output/fumehood20_20261218_clumpsplit_repeat2'
 MINPX, MAXPX = 20, 500
 BG_OFFSET = 40
 IOU_T = 0.50

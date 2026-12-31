@@ -13,9 +13,9 @@ import build_fumehood20_combined_outlier_report as oldrep
 from md_to_docx import md_to_docx
 
 DS = oldrep.DS
-OUT = 'E:/LabToolbox/output/r2_3h_small_object_audit_20261222'
+OUT = 'C:/LabToolbox/output/r2_3h_small_object_audit_20261222'
 DSOUT = os.path.join(DS, 'r2_3h_small_object_audit_20261222')
-MIRROR = 'E:/LabToolbox/output/r2_3h_small_object_audit_20261222'
+MIRROR = 'C:/LabToolbox/output/r2_3h_small_object_audit_20261222'
 PERSONAL = 'F:/OneDrive - University of Dundee/Ruinong_Pan_Personal/LIVE-DEAD_r2_3h_small_object_audit_20261222'
 STEM = 'r2_3h_small_object_screening_20261222'
 FEAT = os.path.join(OUT, 'r2_3h_small_object_features_v3.csv')

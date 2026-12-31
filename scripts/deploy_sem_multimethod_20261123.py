@@ -13,17 +13,17 @@ Layout created in both places:
 import os
 import shutil
 
-SRC = r"E:\LabToolbox\output\sem_multimethod_20261123"
+SRC = r"C:\LabToolbox\output\sem_multimethod_20261123"
 SHARED = (r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - "
           r"Ruinong Pan_Antibacterial Surfaces\SEM-EDX graphics\01_reports_and_metadata"
           r"\SEM_multimethod_quality_20261123")
 PERSONAL = (r"F:\OneDrive - University of Dundee\Ruinong_Pan_Personal"
             r"\SEM多方法质量横评_20261123")
 SCRIPTS = [
-    r"E:\LabToolbox\scripts\sem_quality_multimethod_20261123.py",
-    r"E:\LabToolbox\scripts\sem_quality_multimethod_figs_20261123.py",
-    r"E:\LabToolbox\scripts\build_sem_multimethod_report.py",
-    r"E:\LabToolbox\scripts\build_sem_multimethod_map_appendix.py",
+    r"C:\LabToolbox\scripts\sem_quality_multimethod_20261123.py",
+    r"C:\LabToolbox\scripts\sem_quality_multimethod_figs_20261123.py",
+    r"C:\LabToolbox\scripts\build_sem_multimethod_report.py",
+    r"C:\LabToolbox\scripts\build_sem_multimethod_map_appendix.py",
 ]
 
 README = """# SEM texture quality: six local rules and two whole-field rules compared

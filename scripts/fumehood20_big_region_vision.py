@@ -41,7 +41,7 @@ from scipy import ndimage as ndi
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
       'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/'
       'LIVE-DEAD_316L-control-fumehood-20min_20261218')
-MIRROR = 'E:/LabToolbox/output/fumehood20_big_region_vision_20261221'
+MIRROR = 'C:/LabToolbox/output/fumehood20_big_region_vision_20261221'
 PACKAGE = os.path.join(DS, 'fumehood20_big_region_vision_20261221')
 ANN_CSV = os.path.join(PACKAGE, 'fumehood20_big_region_vision_annotations_20261221.csv')
 RESP_CSV = os.path.join(PACKAGE, 'fumehood20_big_region_vision_responses_20261221.csv')

@@ -4,7 +4,7 @@
 输入:
   <DS>/imagej_counts_no_minpx/<species>/livedead_raw_counts.csv      (min = 0 px, 本次重计)
   <DS>/imagej_counts_no_minpx/minpx_sensitivity.csv                  (min = 0/2/3/5/10/20)
-  E:/LabToolbox/output/650_minpx_20261018/backup/<species>_raw_counts_v3-500.csv  (旧口径)
+  C:/LabToolbox/output/650_minpx_20261018/backup/<species>_raw_counts_v3-500.csv  (旧口径)
 输出 (均写入 <DS>/imagej_counts_no_minpx/):
   compare_3-500_vs_min0.csv       逐条件新旧对照 + 各自 ANOVA p
   survival_anova_old_vs_new.csv   每菌种×时间点的 3 区 ANOVA p (存活率)
@@ -24,7 +24,7 @@ from scipy import stats
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
       'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014')
 OUT = os.path.join(DS, 'imagej_counts_no_minpx')
-BACKUP = 'E:/LabToolbox/output/650_minpx_20261018/backup'
+BACKUP = 'C:/LabToolbox/output/650_minpx_20261018/backup'
 SPECIES = [('E.coli', 'E. coli'), ('S.aureus', 'S. aureus')]
 TIMES = ['3h', '5h', '7h', '24h']
 REGIONS = ['c', '1', '2']

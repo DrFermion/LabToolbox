@@ -38,7 +38,7 @@ from matplotlib.lines import Line2D
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
       'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/'
       'LIVE-DEAD_316L-control-fumehood-20min_20261218')
-MIR2 = 'E:/LabToolbox/output/fumehood20_20261218_clumpsplit_repeat2'
+MIR2 = 'C:/LabToolbox/output/fumehood20_20261218_clumpsplit_repeat2'
 OUT = os.path.join(DS, 'figures', 'qc_repeat2_20261221')
 PERSONAL_ROOT = ('F:/OneDrive - University of Dundee/Ruinong_Pan_Personal/'
                  'LIVE-DEAD_fumehood20_repeat2_20261221')

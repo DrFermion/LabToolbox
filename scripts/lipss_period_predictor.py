@@ -120,7 +120,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--npts", type=int, default=181)
     ap.add_argument("--out", type=str,
-                    default=r"E:\LabToolbox\output\lipss_predict_20261007")
+                    default=r"C:\LabToolbox\output\lipss_predict_20261007")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
 

@@ -17,7 +17,7 @@ import tifffile
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
       'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_316L-control-fumehood-20min_20261218')
 OUT = os.path.join(DS, 'imagej_counts')
-MIRROR = 'E:/LabToolbox/output/fumehood20_20261218'
+MIRROR = 'C:/LabToolbox/output/fumehood20_20261218'
 
 
 def cv2_count(c: np.ndarray, minpx: int = 15) -> int:

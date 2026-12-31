@@ -7,7 +7,7 @@ import shutil
 
 import openpyxl
 
-SRC = r"E:\LabToolbox\scripts\ca_650_update.py"
+SRC = r"C:\LabToolbox\scripts\ca_650_update.py"
 TMP = r"C:\Users\PC\AppData\Local\Temp\ca650_rehearsal"
 shutil.rmtree(TMP, ignore_errors=True)
 os.makedirs(TMP, exist_ok=True)

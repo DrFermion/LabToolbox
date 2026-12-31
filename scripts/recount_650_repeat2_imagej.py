@@ -16,7 +16,7 @@ the total but knows viability is unavailable.
 
 Output
   <DS>/imagej_counts_repeat2/<species>/livedead_raw_counts.csv   (engine format)
-  E:/LabToolbox/output/650_repeat2_20261022/                     (mirror + log)
+  C:/LabToolbox/output/650_repeat2_20261022/                     (mirror + log)
 """
 from __future__ import annotations
 
@@ -35,8 +35,8 @@ import pandas as pd
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
       'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014')
 OUT = os.path.join(DS, 'imagej_counts_repeat2')
-MIRROR = 'E:/LabToolbox/output/650_repeat2_20261022'
-IJ = 'E:/ImageJ/ImageJ'
+MIRROR = 'C:/LabToolbox/output/650_repeat2_20261022'
+IJ = 'C:/ImageJ/ImageJ'
 MACRO = os.path.join(IJ, 'macros', 'count_livedead.ijm')
 JAVA = os.path.join(IJ, 'jre', 'bin', 'java.exe')
 IJAR = os.path.join(IJ, 'ij.jar')

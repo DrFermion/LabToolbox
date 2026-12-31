@@ -10,7 +10,7 @@ For every repeat2 7h field/channel file present:
 Writes:
   <DS>/r2_7h_manual_overrides_20261222.csv  (one row per changed region)
   <DS>/imagej_counts_5_100_vision_repeat2_manual7h_20261222/livedead_raw_counts.csv & livedead_summary.csv
-  mirror E:/LabToolbox/output/fumehood20_20261218_5_100_astra_repeat2_manual7h_20261222/
+  mirror C:/LabToolbox/output/fumehood20_20261218_5_100_astra_repeat2_manual7h_20261222/
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ ANN = os.path.join(DS, 'fumehood20_vision_gt100_20261222', 'fumehood20_vision_gt
 RAW = os.path.join(DS, 'imagej_counts_5_100_astra_repeat2', 'livedead_raw_counts.csv')
 MDIR = r"F:/OneDrive - University of Dundee/Ruinong_Pan_Personal/Manual_counter_fumehood20_20261222/annotations"
 OUT = os.path.join(DS, 'imagej_counts_5_100_astra_repeat2_manual7h_20261222')
-MIRROR = 'E:/LabToolbox/output/fumehood20_20261218_5_100_astra_repeat2_manual7h_20261222'
+MIRROR = 'C:/LabToolbox/output/fumehood20_20261218_5_100_astra_repeat2_manual7h_20261222'
 K = 1e8 / 46946.10
 
 

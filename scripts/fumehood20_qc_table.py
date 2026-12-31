@@ -24,7 +24,7 @@ DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文�
       'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_316L-control-fumehood-20min_20261218')
 REP = os.path.join(DS, 'repeat 1')
 OUT = os.path.join(DS, 'imagej_counts')
-MIRROR = 'E:/LabToolbox/output/fumehood20_20261218'
+MIRROR = 'C:/LabToolbox/output/fumehood20_20261218'
 
 
 def exposure_of(tif):

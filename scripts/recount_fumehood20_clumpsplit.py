@@ -15,10 +15,10 @@
 live = 绿通道新口径; dead = 红通道新口径.
 
 输出: <DS>/imagej_counts_clumpsplit/  livedead_raw_counts.csv, livedead_summary.csv
-      mirror E:/LabToolbox/output/fumehood20_20261218_clumpsplit/
+      mirror C:/LabToolbox/output/fumehood20_20261218_clumpsplit/
 用法: env -u PYTHONPATH "C:/Users/PC/miniconda3/python.exe" scripts/recount_fumehood20_clumpsplit.py \
         --repdir <DS>/repeat\ 1 --out <DS>/imagej_counts_clumpsplit \
-        --mirror E:/LabToolbox/output/fumehood20_20261218_clumpsplit --minpx 20
+        --mirror C:/LabToolbox/output/fumehood20_20261218_clumpsplit --minpx 20
 """
 from __future__ import annotations
 
@@ -43,8 +43,8 @@ DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文�
       'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/'
       'LIVE-DEAD_316L-control-fumehood-20min_20261218')
 OUT = os.path.join(DS, 'imagej_counts_clumpsplit')
-MIRROR = 'E:/LabToolbox/output/fumehood20_20261218_clumpsplit'
-IJ = 'E:/ImageJ/ImageJ'
+MIRROR = 'C:/LabToolbox/output/fumehood20_20261218_clumpsplit'
+IJ = 'C:/ImageJ/ImageJ'
 MACRO = os.path.join(IJ, 'macros', 'livedead_maxima_coords.ijm')
 JAVA = os.path.join(IJ, 'jre', 'bin', 'java.exe')
 IJAR = os.path.join(IJ, 'ij.jar')

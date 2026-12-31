@@ -19,8 +19,8 @@ import pandas as pd
 import tifffile
 
 DS = common.DS_ROOT
-MIR1 = 'E:/LabToolbox/output/fumehood20_20261218_clumpsplit'
-MIR2 = 'E:/LabToolbox/output/fumehood20_20261218_clumpsplit_repeat2'
+MIR1 = 'C:/LabToolbox/output/fumehood20_20261218_clumpsplit'
+MIR2 = 'C:/LabToolbox/output/fumehood20_20261218_clumpsplit_repeat2'
 IC = {'repeat 1': 'imagej_counts_clumpsplit', 'repeat 2': 'imagej_counts_clumpsplit_repeat2'}
 MIR = {'repeat 1': MIR1, 'repeat 2': MIR2}
 PX_AREA = 46946.10 / (1392 * 1040)

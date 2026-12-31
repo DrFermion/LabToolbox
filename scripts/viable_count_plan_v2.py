@@ -6,7 +6,7 @@ Samples are small stainless coupons whose WHOLE front face carries one surface c
 recovery and the area is the face area of one coupon.
 
   env -u PYTHONPATH C:/Users/PC/miniconda3/python.exe scripts/viable_count_plan_v2.py \
-      --area-cm2 1.0 --recovery-ml 2.0 --outdir E:/LabToolbox/output/viable_count_plan_v2_20261111
+      --area-cm2 1.0 --recovery-ml 2.0 --outdir C:/LabToolbox/output/viable_count_plan_v2_20261111
 """
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ def main():
     ap.add_argument("--area-cm2", type=float, default=1.0, help="front-face area of ONE coupon")
     ap.add_argument("--recovery-ml", type=float, default=RECOVERY_ML)
     ap.add_argument("--bath-ml", type=float, default=BATH_ML)
-    ap.add_argument("--outdir", default="E:/LabToolbox/output/viable_count_plan_v2_20261111")
+    ap.add_argument("--outdir", default="C:/LabToolbox/output/viable_count_plan_v2_20261111")
     a = ap.parse_args()
     os.makedirs(a.outdir, exist_ok=True)
 

@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else \
-    'E:/LabToolbox/output/sem_integrity_crosscheck_20261111/method_analysis'
+    'C:/LabToolbox/output/sem_integrity_crosscheck_20261111/method_analysis'
 os.makedirs(OUT, exist_ok=True)
 
 bias = pd.read_csv(os.path.join(OUT, 'method_bias_vs_consensus.csv'), encoding='utf-8-sig')

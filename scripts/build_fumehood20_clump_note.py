@@ -26,7 +26,7 @@ from md_to_docx import md_to_docx  # noqa: E402
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
       'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_316L-control-fumehood-20min_20261218')
 OUT = os.path.join(DS, 'imagej_counts_min3')
-MIRROR = 'E:/LabToolbox/output/fumehood20_20261218_min3'
+MIRROR = 'C:/LabToolbox/output/fumehood20_20261218_min3'
 PERSONAL = ('F:/OneDrive - University of Dundee/Ruinong_Pan_Personal/'
             'LIVE-DEAD_fumehood20_repeat1_20261218')
 STAMP = '20261218'

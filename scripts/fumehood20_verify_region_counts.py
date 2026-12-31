@@ -22,8 +22,8 @@ import fumehood20_common as common  # noqa: E402
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
       'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/'
       'LIVE-DEAD_316L-control-fumehood-20min_20261218')
-M1 = 'E:/LabToolbox/output/fumehood20_20261218_clumpsplit'
-M2 = 'E:/LabToolbox/output/fumehood20_20261218_clumpsplit_repeat2'
+M1 = 'C:/LabToolbox/output/fumehood20_20261218_clumpsplit'
+M2 = 'C:/LabToolbox/output/fumehood20_20261218_clumpsplit_repeat2'
 
 
 def run(repdir, icdir, mirror, expected: int) -> pd.DataFrame:

@@ -47,7 +47,7 @@ MAD_K = 5.0  # 离群值阈值: |x - median| > k * MAD
 
 IMAGEJ_DIR = r"F:/ImageJ/ImageJ"
 MACRO_INST = os.path.join(IMAGEJ_DIR, "macros", "count_livedead.ijm")
-MACRO_REPO = r"E:/LabToolbox/scripts/imagej/count_livedead.ijm"
+MACRO_REPO = r"C:/LabToolbox/scripts/imagej/count_livedead.ijm"
 JAVA = os.path.join(IMAGEJ_DIR, "jre", "bin", "java.exe")
 IJ_JAR = os.path.join(IMAGEJ_DIR, "ij.jar")
 

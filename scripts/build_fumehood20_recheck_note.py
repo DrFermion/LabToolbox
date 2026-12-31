@@ -14,7 +14,7 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from md_to_docx import md_to_docx  # noqa: E402
 
-OUT = r'E:/LabToolbox/output/fumehood20_recheck_20261220'
+OUT = r'C:/LabToolbox/output/fumehood20_recheck_20261220'
 PERSONAL = (r'F:/OneDrive - University of Dundee/Ruinong_Pan_Personal/'
             r'LIVE-DEAD_fumehood20_repeat1_20261218')
 STEM = 'fumehood20_recheck_note_20261220'

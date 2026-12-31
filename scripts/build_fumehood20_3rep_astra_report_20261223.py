@@ -34,10 +34,10 @@ IC3 = os.path.join(DS, 'imagej_counts_5_100_astra_repeat3_20261223')
 REPEATS = {'repeat 1': IC1, 'repeat 2': IC2, 'repeat 3': IC3}
 REPEATS_ORDER = ['repeat 1', 'repeat 2', 'repeat 3']
 EXCL_PATH = os.path.join(DS, 'fumehood20_repeat2_exclusions_20261221.csv')
-SCREEN_SUM = 'E:/LabToolbox/output/fumehood20_astra_screen_20261222/all_small_object_screening_summary.csv'
-SCREEN_SUM_R3 = 'E:/LabToolbox/output/fumehood20_astra_screen_20261222/all_small_object_screening_summary_repeat3.csv'
+SCREEN_SUM = 'C:/LabToolbox/output/fumehood20_astra_screen_20261222/all_small_object_screening_summary.csv'
+SCREEN_SUM_R3 = 'C:/LabToolbox/output/fumehood20_astra_screen_20261222/all_small_object_screening_summary_repeat3.csv'
 FIG = os.path.join(DS, 'figures')
-MIRROR = 'E:/LabToolbox/output/fumehood20_combined_3rep_20261223'
+MIRROR = 'C:/LabToolbox/output/fumehood20_combined_3rep_20261223'
 PERSONAL = ('F:/OneDrive - University of Dundee/Ruinong_Pan_Personal/'
             'LIVE-DEAD_fumehood20_combined_3rep_20261223')
 PREFIX = 'fumehood20_3rep_5_100_astra_outlier_trimmed'

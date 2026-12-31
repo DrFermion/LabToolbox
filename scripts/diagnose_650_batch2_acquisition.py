@@ -17,7 +17,7 @@ Outputs (in --outdir):
 
 Usage:
   env -u PYTHONPATH C:/Users/PC/miniconda3/python.exe scripts/diagnose_650_batch2_acquisition.py \
-      --dataset "<650nm-2026xxxx root>" --outdir E:/LabToolbox/output/650_batch2_20261112_min15
+      --dataset "<650nm-2026xxxx root>" --outdir C:/LabToolbox/output/650_batch2_20261112_min15
 """
 from __future__ import annotations
 

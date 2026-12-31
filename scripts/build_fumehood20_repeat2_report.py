@@ -43,8 +43,8 @@ IC1 = os.path.join(DS, 'imagej_counts_clumpsplit')
 IC2 = os.path.join(DS, 'imagej_counts_clumpsplit_repeat2')
 EXCL_PATH = os.path.join(DS, 'fumehood20_repeat2_exclusions_20261221.csv')
 FIG = os.path.join(DS, 'figures')
-MIRROR1 = 'E:/LabToolbox/output/fumehood20_20261218_clumpsplit'
-MIRROR2 = 'E:/LabToolbox/output/fumehood20_20261218_clumpsplit_repeat2'
+MIRROR1 = 'C:/LabToolbox/output/fumehood20_20261218_clumpsplit'
+MIRROR2 = 'C:/LabToolbox/output/fumehood20_20261218_clumpsplit_repeat2'
 PERSONAL = ('F:/OneDrive - University of Dundee/Ruinong_Pan_Personal/'
             'LIVE-DEAD_fumehood20_repeat2_20261221')
 STEM = 'fumehood20_repeat2_report_20261221_clumpsplit'
@@ -644,14 +644,14 @@ def main() -> None:
     A('')
     A('## Files and build commands')
     A('')
-    A('All scripts are in `E:\\LabToolbox\\scripts\\`. Build order and arguments (Python '
+    A('All scripts are in `C:\\LabToolbox\\scripts\\`. Build order and arguments (Python '
       '`C:\\Users\\PC\\miniconda3\\python.exe`, env `PYTHONPATH` unset):')
     A('')
     A('```')
     A('recount_fumehood20_clumpsplit.py --repdir <DS>/repeat 1 --out <DS>/imagej_counts_clumpsplit '
-      '--mirror E:/LabToolbox/output/fumehood20_20261218_clumpsplit --minpx 20')
+      '--mirror C:/LabToolbox/output/fumehood20_20261218_clumpsplit --minpx 20')
     A('recount_fumehood20_clumpsplit.py --repdir <DS>/repeat 2 --out <DS>/imagej_counts_clumpsplit_repeat2 '
-      '--mirror E:/LabToolbox/output/fumehood20_20261218_clumpsplit_repeat2 --minpx 20')
+      '--mirror C:/LabToolbox/output/fumehood20_20261218_clumpsplit_repeat2 --minpx 20')
     A('fumehood20_qc_table.py --repdir <DS>/repeat 1 --ic-dir <DS>/imagej_counts_clumpsplit --mirror ...')
     A('fumehood20_qc_table.py --repdir <DS>/repeat 2 --ic-dir <DS>/imagej_counts_clumpsplit_repeat2 --mirror ...')
     A('fumehood20_channel_overlap.py ; fumehood20_sensitivity.py ; fumehood20_component_audit.py')
@@ -662,7 +662,7 @@ def main() -> None:
       '--method clumpsplit --rep-label "repeat 2" --date-label "21 Dec 2026" --out-prefix fumehood20_repeat2 '
       '--exclusions <DS>/fumehood20_repeat2_exclusions_20261221.csv')
     A('build_fumehood20_report.py --ic-dir <DS>/imagej_counts_clumpsplit --suffix _clumpsplit --minpx 20 '
-      '--method clumpsplit --mirror E:/LabToolbox/output/fumehood20_20261218_clumpsplit')
+      '--method clumpsplit --mirror C:/LabToolbox/output/fumehood20_20261218_clumpsplit')
     A('build_fumehood20_repeat2_report.py')
     A('make_fumehood20_repeat2_qc_pdf.py')
     A('```')

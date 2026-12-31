@@ -12,13 +12,13 @@ import os
 import shutil
 import sys
 
-sys.path.insert(0, r"E:\LabToolbox")
+sys.path.insert(0, r"C:\LabToolbox")
 from labtoolbox.surfmetrics.surfmetrics import run  # noqa: E402
 
 BASE = (r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - "
         r"Ruinong Pan_Antibacterial Surfaces\AFM Steel Samples\515 samples")
 OUT = os.path.join(BASE, "AFM_surface_analysis_20260912")
-MIRROR = r"E:\LabToolbox\output\afm_515_newtemplate"
+MIRROR = r"C:\LabToolbox\output\afm_515_newtemplate"
 
 GROUPS = [
     ("VirginSS", "AFM_515nm-maps_20260825", "*.ibw", "hv"),

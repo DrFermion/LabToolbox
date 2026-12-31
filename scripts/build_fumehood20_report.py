@@ -6,8 +6,8 @@
   <dataset>/fumehood20_condition_summary{sfx}.csv
   <dataset>/fumehood20_timepair_comparison{sfx}.csv
   Ruinong_Pan_Personal/LIVE-DEAD_fumehood20_repeat1_20261218/ (docx/pdf/图/csv/README)
-  mirror (E:/LabToolbox/output/fumehood20_20261218{_minN}/)
-用法: env -u PYTHONPATH "C:/Users/PC/miniconda3/python.exe" scripts/build_fumehood20_report.py --ic-dir <DS>/imagej_counts_clumpsplit --suffix _clumpsplit --minpx 20 --method clumpsplit --mirror E:/LabToolbox/output/fumehood20_20261218_clumpsplit
+  mirror (C:/LabToolbox/output/fumehood20_20261218{_minN}/)
+用法: env -u PYTHONPATH "C:/Users/PC/miniconda3/python.exe" scripts/build_fumehood20_report.py --ic-dir <DS>/imagej_counts_clumpsplit --suffix _clumpsplit --minpx 20 --method clumpsplit --mirror C:/LabToolbox/output/fumehood20_20261218_clumpsplit
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from fumehood20_common import check_verification, validate_raw_counts_table, loa
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
       'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_316L-control-fumehood-20min_20261218')
 OUT = os.path.join(DS, 'imagej_counts')
-MIRROR = 'E:/LabToolbox/output/fumehood20_20261218'
+MIRROR = 'C:/LabToolbox/output/fumehood20_20261218'
 PERSONAL = ('F:/OneDrive - University of Dundee/Ruinong_Pan_Personal/'
             'LIVE-DEAD_fumehood20_repeat1_20261218')
 STAMP = '20261218'

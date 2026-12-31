@@ -11,7 +11,7 @@ import pandas as pd
 
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
       'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchB_20261111')
-OUT = 'E:/LabToolbox/output/650_batch2_20261112_min15/stacked'
+OUT = 'C:/LabToolbox/output/650_batch2_20261112_min15/stacked'
 SPECIES = [('E.coli', 'E. coli'), ('S.aureus', 'S. aureus')]
 
 os.makedirs(OUT, exist_ok=True)

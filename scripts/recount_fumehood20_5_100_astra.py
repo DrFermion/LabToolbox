@@ -33,7 +33,7 @@ ANNOT = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) çš„æ–
          'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/'
          'LIVE-DEAD_316L-control-fumehood-20min_20261218/'
          'fumehood20_vision_gt100_20261222/fumehood20_vision_gt100_annotations_20261222_art100_500.csv')
-FEATURES = 'E:/LabToolbox/output/fumehood20_astra_screen_20261222/all_small_object_features_v3.csv'
+FEATURES = 'C:/LabToolbox/output/fumehood20_astra_screen_20261222/all_small_object_features_v3.csv'
 K_CM2 = 1e8 / 46946.10
 TIMES = [('3h', 3.0, '3h'), ('5h', 5.0, '5h'), ('7h', 7.0, '7h')]
 RULE_TEXT = ('ASTRA-screened 5-100 px: high-confidence candidate only (contrast_mean>=30, snr_mean>=5, '

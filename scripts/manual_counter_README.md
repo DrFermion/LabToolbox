@@ -12,7 +12,7 @@
 双击 `scripts\manual_counter.cmd`，或：
 
 ```bash
-"C:\Users\PC\miniconda3\python.exe" -B "E:\LabToolbox\scripts\manual_counter_server.py"
+"C:\Users\PC\miniconda3\python.exe" -B "C:\LabToolbox\scripts\manual_counter_server.py"
 ```
 
 默认数据集 = 共享夹的 `LIVE-DEAD_316L-control-fumehood-20min_20261218`；

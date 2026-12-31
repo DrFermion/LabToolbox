@@ -19,7 +19,7 @@ DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文�
       'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_316L-control-wet-vs-air-dried_20261216')
 REP = os.path.join(DS, 'repeat 1')
 OUT = os.path.join(DS, 'imagej_counts')
-MIRROR = 'E:/LabToolbox/output/drycontrol_20261216'
+MIRROR = 'C:/LabToolbox/output/drycontrol_20261216'
 RAW = os.path.join(OUT, 'livedead_raw_counts.csv')
 
 

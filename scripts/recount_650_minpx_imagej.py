@@ -16,7 +16,7 @@
       <species>/livedead_summary.csv / livedead_anova.csv
       650nm_livedead_timecourse_summary.csv (+ 图, 由 plot_650_livedead_timecourse.py 生成)
       minpx_sensitivity.csv                   (各 min 的计数/存活率合计 + 逐图)
-  E:/LabToolbox/output/650_minpx_20261018/    (镜像 + 运行日志)
+  C:/LabToolbox/output/650_minpx_20261018/    (镜像 + 运行日志)
 
 用法: C:/Users/PC/miniconda3/python.exe scripts/recount_650_minpx_imagej.py [--variants 0,2,3,5,10,20]
 """
@@ -38,9 +38,9 @@ import pandas as pd
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
       'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014')
 OUT = os.path.join(DS, 'imagej_counts_no_minpx')
-MIRROR = 'E:/LabToolbox/output/650_minpx_20261018'
+MIRROR = 'C:/LabToolbox/output/650_minpx_20261018'
 BACKUP = os.path.join(MIRROR, 'backup')
-IJ = 'E:/ImageJ/ImageJ'
+IJ = 'C:/ImageJ/ImageJ'
 MACRO = os.path.join(IJ, 'macros', 'count_livedead.ijm')
 JAVA = os.path.join(IJ, 'jre', 'bin', 'java.exe')
 IJAR = os.path.join(IJ, 'ij.jar')

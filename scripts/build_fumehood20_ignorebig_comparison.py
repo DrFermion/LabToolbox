@@ -37,7 +37,7 @@ EXCL_PATH = os.path.join(DS, 'fumehood20_repeat2_exclusions_20261221.csv')
 FIELD_STATUS = os.path.join(DS, 'fumehood20_combined_outlier_trimmed_fields_20261222.csv')
 FIG = os.path.join(DS, 'figures')
 FIG_NAME = 'fumehood20_ignore_gt500_comparison_20261222.png'
-MIRROR = 'E:/LabToolbox/output/fumehood20_ignorebig_comparison_20261222'
+MIRROR = 'C:/LabToolbox/output/fumehood20_ignorebig_comparison_20261222'
 PERSONAL = ('F:/OneDrive - University of Dundee/Ruinong_Pan_Personal/'
             'LIVE-DEAD_fumehood20_ignorebig_comparison_20261222')
 STEM = 'fumehood20_ignore_gt500_comparison_20261222'
@@ -248,7 +248,7 @@ def main():
     A('### Files')
     A('')
     A('* Summary CSV: `' + STEM + '_summary.csv`; per-field CSV: `' + STEM + '_fields.csv`')
-    A('* New counts (20–500 px only): `imagej_counts_ignorebig/livedead_raw_counts.csv` and `imagej_counts_ignorebig_repeat2/livedead_raw_counts.csv`; mirrors `E:/LabToolbox/output/fumehood20_20261218_ignorebig{,_repeat2}/`')
+    A('* New counts (20–500 px only): `imagej_counts_ignorebig/livedead_raw_counts.csv` and `imagej_counts_ignorebig_repeat2/livedead_raw_counts.csv`; mirrors `C:/LabToolbox/output/fumehood20_20261218_ignorebig{,_repeat2}/`')
     A('* Current counts: `imagej_counts_clumpsplit/livedead_raw_counts.csv` and `imagej_counts_clumpsplit_repeat2/livedead_raw_counts.csv`')
     A('')
     md = '\n'.join(L) + '\n'

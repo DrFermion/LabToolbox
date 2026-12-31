@@ -25,8 +25,8 @@ from scipy import ndimage as ndi
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
       'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/'
       'LIVE-DEAD_316L-control-fumehood-20min_20261218')
-MIR1 = 'E:/LabToolbox/output/fumehood20_20261218_clumpsplit'
-MIR2 = 'E:/LabToolbox/output/fumehood20_20261218_clumpsplit_repeat2'
+MIR1 = 'C:/LabToolbox/output/fumehood20_20261218_clumpsplit'
+MIR2 = 'C:/LabToolbox/output/fumehood20_20261218_clumpsplit_repeat2'
 EXCL_PATH = os.path.join(DS, 'fumehood20_repeat2_exclusions_20261221.csv')
 AREA_UM2 = 46946.10
 W, H = 1392, 1040

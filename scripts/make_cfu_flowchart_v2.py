@@ -13,7 +13,7 @@ matplotlib.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu S
 matplotlib.rcParams["font.family"] = "sans-serif"
 matplotlib.rcParams["axes.unicode_minus"] = False
 
-OUT = "E:/LabToolbox/output/viable_count_plan_20261111"
+OUT = "C:/LabToolbox/output/viable_count_plan_20261111"
 
 C_A = "#DCE9F7"
 C_B = "#FBE6D2"

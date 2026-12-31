@@ -12,7 +12,7 @@ Rules (default; change with CLI flags):
     crop transform as the frozen Flash-vision crops) for algorithm iteration/evaluation.
 
 Run:
-  env -u PYTHONPATH "C:/Users/PC/miniconda3/python.exe" -B E:/LabToolbox/scripts/manual_counter_server.py
+  env -u PYTHONPATH "C:/Users/PC/miniconda3/python.exe" -B C:/LabToolbox/scripts/manual_counter_server.py
 Optional: --dataset <root> --out <project dir> --port 8765 --no-browser --minpx 5 --maxpx 100
 """
 from __future__ import annotations

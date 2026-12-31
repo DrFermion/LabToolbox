@@ -23,7 +23,7 @@ import numpy as np
 import pandas as pd
 
 # 复用 labtoolbox 工具
-sys.path.insert(0, r"E:\LabToolbox")
+sys.path.insert(0, r"C:\LabToolbox")
 from labtoolbox.common.io_utils import ensure_output_dir, save_csv, save_figure
 
 AREA_UM2 = 46946.10
@@ -280,7 +280,7 @@ def plot_stacked(rep, summary, out_dir, groups, times, anova_live, anova_total, 
 
 def main():
     base = r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - Ruinong Pan_Antibacterial Surfaces\Live_Dead Bacteria Test\F-DLC"
-    out_dir = ensure_output_dir(r"E:\LabToolbox\output\F-DLC_analysis")
+    out_dir = ensure_output_dir(r"C:\LabToolbox\output\F-DLC_analysis")
 
     raw, skipped = load_all_csvs(base)
     print(f"读入配对视野: {len(raw)} 对; 跳过: {len(skipped)} 条")

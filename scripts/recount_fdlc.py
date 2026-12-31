@@ -28,13 +28,13 @@ import pandas as pd
 
 warnings.filterwarnings("ignore")
 os.environ["OPENCV_LOG_LEVEL"] = "SILENT"
-sys.path.insert(0, r"E:\LabToolbox")
+sys.path.insert(0, r"C:\LabToolbox")
 
 from labtoolbox.livedead_cellcounter.cellcounter import CellCounterEngine
 
 ROOT = (r"F:\OneDrive - University of Dundee\Svetlana Zolotovskaya (Staff) 的文件 - "
         r"Ruinong Pan_Antibacterial Surfaces\Live_Dead Bacteria Test\F-DLC")
-OUT = r"E:\LabToolbox\output\F-DLC_recount_20260825"
+OUT = r"C:\LabToolbox\output\F-DLC_recount_20260825"
 AREA_UM2 = 46946.10
 SCALE = 1e8 / AREA_UM2
 

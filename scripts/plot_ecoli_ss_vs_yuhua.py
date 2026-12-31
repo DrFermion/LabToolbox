@@ -28,7 +28,7 @@ BASE = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文
         'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test')
 DS_NEW = os.path.join(BASE, 'LIVE-DEAD_316L-control-fumehood-20min_20261218')
 NEW_RAW = os.path.join(DS_NEW, 'imagej_counts_clumpsplit', 'livedead_raw_counts.csv')
-MIRROR = 'E:/LabToolbox/output/ecoli_control_comparison_20261218'
+MIRROR = 'C:/LabToolbox/output/ecoli_control_comparison_20261218'
 PERSONAL = ('F:/OneDrive - University of Dundee/Ruinong_Pan_Personal/'
             'LIVE-DEAD_fumehood20_repeat1_20261218')
 AREA_UM2 = 46946.10

@@ -22,7 +22,7 @@ OUT = os.path.join(DS, 'r2_7h_fullfield_vision_20261222')
 COMP = os.path.join(OUT, 'r2_7h_wholeimage_vs_current_20261222.csv')
 RESP = os.path.join(OUT, 'r2_7h_wholeimage_vision_responses_20261222.csv')
 STEM = 'r2_7h_wholeimage_vision_comparison_20261222'
-MIRROR = 'E:/LabToolbox/output/r2_7h_wholeimage_vision_20261222'
+MIRROR = 'C:/LabToolbox/output/r2_7h_wholeimage_vision_20261222'
 PERSONAL = 'F:/OneDrive - University of Dundee/Ruinong_Pan_Personal/LIVE-DEAD_r2_7h_wholeimage_vision_20261222'
 
 

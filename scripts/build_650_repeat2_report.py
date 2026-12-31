@@ -9,7 +9,7 @@ Reads the summary CSVs written by plot_650_repeat2.py and the three figures, bui
 
 Usage
   python build_650_repeat2_report.py --template \
-      --figdir E:/LabToolbox/output/650_repeat2_template_20261021
+      --figdir C:/LabToolbox/output/650_repeat2_template_20261021
   python build_650_repeat2_report.py --figdir <out> \
       --out "F:/.../LIVE-DEAD_650nm-batchA_20261014/650nm_LIVE-DEAD_repeat2_summary_<date>.pdf"
 """
@@ -345,8 +345,8 @@ def main():
         'Raw images: Live_Dead Bacteria Test/LIVE-DEAD_650nm-batchA_20261014/<species>/repeat 2/<time>/ '
         '(repeat 1 is already archived in the same dataset folder).',
         'Counts: imagej_counts_repeat2/<species>/livedead_raw_counts.csv (same schema as repeat 1).',
-        'Figures / summaries: E:\\LabToolbox\\scripts\\plot_650_repeat2.py; this report: '
-        'E:\\LabToolbox\\scripts\\build_650_repeat2_report.py. Repository '
+        'Figures / summaries: C:\\LabToolbox\\scripts\\plot_650_repeat2.py; this report: '
+        'C:\\LabToolbox\\scripts\\build_650_repeat2_report.py. Repository '
         'github.com/DrFermion/LabToolbox.',
         'One command reproduces everything: python plot_650_repeat2.py --ic <repeat-2 counts> '
         '--ic-r1 <repeat-1 counts> --out <dir> --borrow "S.aureus|7h" '

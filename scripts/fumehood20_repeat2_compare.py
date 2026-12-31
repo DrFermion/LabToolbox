@@ -16,7 +16,7 @@ Writes:
   <DS>/fumehood20_repeat1_vs_repeat2_welch.csv
   <DS>/imagej_counts_clumpsplit_repeat2/verify_region_counts_cv2.csv
   <DS>/figures/fumehood20_repeat1_vs_repeat2_clumpsplit_20261221.png
-  mirror copies in E:/LabToolbox/output/fumehood20_20261218_clumpsplit_repeat2/
+  mirror copies in C:/LabToolbox/output/fumehood20_20261218_clumpsplit_repeat2/
 
 Usage: env -u PYTHONPATH "C:/Users/PC/miniconda3/python.exe" -B scripts/fumehood20_repeat2_compare.py
 """
@@ -45,7 +45,7 @@ IC1 = os.path.join(DS, 'imagej_counts_clumpsplit')
 IC2 = os.path.join(DS, 'imagej_counts_clumpsplit_repeat2')
 EXCL_PATH = os.path.join(DS, 'fumehood20_repeat2_exclusions_20261221.csv')
 FIGDIR = os.path.join(DS, 'figures')
-MIRROR2 = 'E:/LabToolbox/output/fumehood20_20261218_clumpsplit_repeat2'
+MIRROR2 = 'C:/LabToolbox/output/fumehood20_20261218_clumpsplit_repeat2'
 ORDER = ['3h', '5h', '7h']
 LAB = {'3h': '3 h', '5h': '5 h', '7h': '7 h'}
 K_CM2 = 1e8 / 46946.10

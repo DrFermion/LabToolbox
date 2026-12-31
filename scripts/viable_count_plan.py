@@ -10,7 +10,7 @@ Computes, from the group's own geometry and growth-curve calibration:
 
 Usage:
   env -u PYTHONPATH C:/Users/PC/miniconda3/python.exe scripts/viable_count_plan.py \
-      --outdir E:/LabToolbox/output/viable_count_plan_20261111
+      --outdir C:/LabToolbox/output/viable_count_plan_20261111
 """
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ def logcfu(strain):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--outdir", default="E:/LabToolbox/output/viable_count_plan_20261111")
+    ap.add_argument("--outdir", default="C:/LabToolbox/output/viable_count_plan_20261111")
     args = ap.parse_args()
     os.makedirs(args.outdir, exist_ok=True)
 

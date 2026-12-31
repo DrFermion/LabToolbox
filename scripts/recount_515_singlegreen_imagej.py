@@ -55,7 +55,7 @@ SATURATION_BG = 250   # 直方图众数 ≥ 此值 → bg+40 阈值失效
 
 IMAGEJ_DIR = r"F:/ImageJ/ImageJ"
 MACRO_INST = os.path.join(IMAGEJ_DIR, "macros", "count_livedead.ijm")
-MACRO_REPO = r"E:/LabToolbox/scripts/imagej/count_livedead.ijm"
+MACRO_REPO = r"C:/LabToolbox/scripts/imagej/count_livedead.ijm"
 JAVA = os.path.join(IMAGEJ_DIR, "jre", "bin", "java.exe")
 IJ_JAR = os.path.join(IMAGEJ_DIR, "ij.jar")
 

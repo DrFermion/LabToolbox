@@ -21,7 +21,7 @@ import numpy as np, pandas as pd, tifffile, cv2
 from scipy import ndimage as ndi
 
 DS = r"F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_316L-control-fumehood-20min_20261218"
-OUT = r"E:/LabToolbox/output/fumehood20_astra_screen_20261222"
+OUT = r"C:/LabToolbox/output/fumehood20_astra_screen_20261222"
 OFFSET = 40
 
 

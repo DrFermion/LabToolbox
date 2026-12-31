@@ -32,7 +32,7 @@ OLD_FIELDS = os.path.join(DS, 'fumehood20_combined_outlier_trimmed_fields_202612
 OLD_COND = os.path.join(DS, 'fumehood20_combined_outlier_trimmed_condition_summary_20261222.csv')
 EXCL_PATH = os.path.join(DS, 'fumehood20_repeat2_exclusions_20261221.csv')
 FIG = os.path.join(DS, 'figures')
-MIRROR = 'E:/LabToolbox/output/fumehood20_combined_5_100_vision_outlier_trimmed_20261222'
+MIRROR = 'C:/LabToolbox/output/fumehood20_combined_5_100_vision_outlier_trimmed_20261222'
 PERSONAL = ('F:/OneDrive - University of Dundee/Ruinong_Pan_Personal/'
             'LIVE-DEAD_fumehood20_combined_5_100_vision_20261222')
 STEM = 'fumehood20_combined_report_20261222_5_100_vision_outlier_trimmed'

@@ -13,7 +13,7 @@ matplotlib.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu S
 matplotlib.rcParams["font.family"] = "sans-serif"
 matplotlib.rcParams["axes.unicode_minus"] = False
 
-OUT = "E:/LabToolbox/output/viable_count_plan_v2_20261111"
+OUT = "C:/LabToolbox/output/viable_count_plan_v2_20261111"
 C_S, C_Q, EDGE = "#E4F1E1", "#F3E1F0", "#3A3A3A"
 C_MAIN, C_OPT = "#DCE9F7", "#FBE6D2"
 

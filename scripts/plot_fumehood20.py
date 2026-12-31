@@ -2,7 +2,7 @@
 """plot_fumehood20.py — LIVE-DEAD_316L-control-fumehood-20min_20261218 (316L 对照, repeat 1): 活/死密度 + 死亡率图
 
 输入: <dataset>/imagej_counts/livedead_raw_counts.csv
-输出: <dataset>/figures/fumehood20_repeat1.png (+ 镜像 E:/LabToolbox/output/fumehood20_20261218/)
+输出: <dataset>/figures/fumehood20_repeat1.png (+ 镜像 C:/LabToolbox/output/fumehood20_20261218/)
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文�
       'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/LIVE-DEAD_316L-control-fumehood-20min_20261218')
 RAW = os.path.join(DS, 'imagej_counts', 'livedead_raw_counts.csv')
 FIGDIR = os.path.join(DS, 'figures')
-MIRROR = 'E:/LabToolbox/output/fumehood20_20261218'
+MIRROR = 'C:/LabToolbox/output/fumehood20_20261218'
 ORDER = ['3h', '5h', '7h']
 XLAB = {'3h': '3 h', '5h': '5 h', '7h': '7 h'}
 K_CM2 = 1e8 / 46946.10

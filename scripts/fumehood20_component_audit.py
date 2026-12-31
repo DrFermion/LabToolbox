@@ -41,8 +41,8 @@ from matplotlib.patches import Rectangle
 DS = ('F:/OneDrive - University of Dundee/Svetlana Zolotovskaya (Staff) 的文件 - '
       'Ruinong Pan_Antibacterial Surfaces/Live_Dead Bacteria Test/'
       'LIVE-DEAD_316L-control-fumehood-20min_20261218')
-MIR1 = 'E:/LabToolbox/output/fumehood20_20261218_clumpsplit'
-MIR2 = 'E:/LabToolbox/output/fumehood20_20261218_clumpsplit_repeat2'
+MIR1 = 'C:/LabToolbox/output/fumehood20_20261218_clumpsplit'
+MIR2 = 'C:/LabToolbox/output/fumehood20_20261218_clumpsplit_repeat2'
 IC = {'repeat 1': 'imagej_counts_clumpsplit', 'repeat 2': 'imagej_counts_clumpsplit_repeat2'}
 MIR = {'repeat 1': MIR1, 'repeat 2': MIR2}
 MINPX, MAXPX = 20, 500
